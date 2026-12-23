@@ -1,20 +1,34 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><title>Tamga UI test</title>
 <div id="app"></div>
 <script>
-window.__TAURI_INTERNALS__={invoke:async command=>{
+window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
  if(command==="catalog")return (await fetch("/fixture.json")).json();
  if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
- if(command==="check_package")return null;
+ if(command==="check_package"){
+  if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:null};
+  if(args.name==="Brave")throw Error("offline");
+  return null;
+ }
+ if(command==="package_details")return {success:true,stdout:"Version: 99.5\nPublisher: Mozilla\nInstaller Type: exe"};
  throw Error(command);
 }};
 </script>
 <!-- assets -->
 <script type="module">
 const find=s=>document.querySelector(s);
+function backdrop(dialog){
+ const send=(kind,x,y)=>dialog.dispatchEvent(new PointerEvent(kind,{clientX:x,clientY:y,button:0}));
+ const box=dialog.getBoundingClientRect();
+ send("pointerdown",box.left+10,box.top+12);send("pointerup",1,1);
+ assert(dialog.open,"Drag must not dismiss");
+ send("pointerdown",1,1);send("pointerup",1,1);
+ assert(!dialog.open,"Backdrop did not dismiss");
+}
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 try {
- for(let n=0;n<100&&!find(".inspect");n++)await new Promise(resolve=>setTimeout(resolve,50));
- assert(find(".inspect"),"No package control");
+ for(let n=0;n<100&&!find(".state.missing");n++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(!document.body.innerText.includes("Kontrol et"),"Manual lookup remains");
+ assert(find(".state.installed")&&find(".state.unknown"),"Installed or error state missing");
  const tools=find(".side-tools");
  const y=tools.getBoundingClientRect().top;
  find("nav").scrollTop=500;
@@ -23,16 +37,20 @@ try {
  const search=find("input[type=search]");
  search.value="Mozilla Firefox";search.dispatchEvent(new Event("input"));
  assert(document.querySelectorAll(".app-card").length===1,"Search failed");
- find(".inspect").click();
+
  await new Promise(resolve=>setTimeout(resolve,30));
  assert(find(".state.missing"),"Exact lookup failed");
+ find('.app-card button[aria-label="Mozilla Firefox uygulama ayrıntıları"]').click();
+ await new Promise(resolve=>setTimeout(resolve,50));
+ assert(find(".drawer[open] .app-hero")&&find(".drawer .versions").innerText.includes("99.5")&&find(".drawer details"),"Sheet missing details");
+ backdrop(find(".drawer"));
  find('[data-layout="grid"]').click();
  assert(find(".gallery"),"Grid missing");
  for(const title of ["WinGet","Güvenlik Merkezi","Hakkında"]){
    find('button[aria-label="'+title+'"]').click();
    const dialog=find("dialog[open]");
    assert(dialog&&dialog.getBoundingClientRect().bottom<=innerHeight,"Dialog "+title);
-   dialog.close();
+   backdrop(dialog);
  }
  document.body.dataset.result="pass";
 }catch(e){document.body.dataset.failure=String(e);}
