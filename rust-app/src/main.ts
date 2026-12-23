@@ -8,7 +8,7 @@ type Operation = "install"|"upgrade"|"uninstall"|"download";
 type Plan = {name:string;args:string[]};
 type ReadResult = {success:boolean;code:number|null;stdout:string;stderr:string};
 type Package = {name:string;id:string;installed:string;available:string|null;source:string|null};
-type Inventory = {winget_version:string|null;packages:Package[];complete:boolean;error:string|null;reboot_pending:boolean|null;uac_enabled:boolean|null};
+type Inventory = {winget_version:string|null;packages:Package[];complete:boolean;error:string|null;reboot_pending:boolean|null;reboot_reasons:string[];uac_enabled:boolean|null};
 type State = "installed"|"update"|"missing"|"unknown"|"web"|"script";
 const labels:Record<State,string> = {installed:"KURULU",update:"GÜNCELLEME",missing:"KURULU DEĞİL",unknown:"BELİRSİZ",web:"WEB",script:"POWERSHELL"};
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text="",cls="") { const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node; }
@@ -33,7 +33,7 @@ sidebar.append(brand,el("p","KATEGORİLER","side-label"),nav,sideTools);
 const workspace=el("main","","workspace");shell.append(sidebar,workspace);
 const top=el("header","","top");const heading=el("h1","Paket merkezi");const search=el("input");search.type="search";search.placeholder="Uygulama veya paket kimliği ara…";search.setAttribute("aria-label","Uygulama ara");
 const topLine=el("div","","top-line");topLine.append(heading,search);
-const stats=el("div","","stats");const catalogStat=el("span","Katalog yükleniyor…","pill");const installedStat=el("span","Tarama bekleniyor","pill");const updateStat=el("span","Güncellemeler —","pill");const rebootStat=el("span","","pill warn");rebootStat.hidden=true;
+const stats=el("div","","stats");const catalogStat=el("span","Katalog yükleniyor…","pill");const installedStat=el("span","Tarama bekleniyor","pill");const updateStat=el("span","Güncellemeler —","pill");const rebootStat=button("","Yeniden başlatma kaydı ayrıntıları",showReboot,"pill");rebootStat.hidden=true;
 stats.append(catalogStat,installedStat,updateStat,rebootStat);top.append(topLine,stats);
 const sectionHeading=el("div","","section-heading");const categoryTitle=el("h2","Tüm uygulamalar");const help=button("F1","Klavye yardımı",showHelp);const status=el("span","","muted");sectionHeading.append(categoryTitle,status,help);
 const notice=el("p","Önizleme: kurulum, güncelleme ve kaldırma yalnızca planlanır; paket değişikliği yapılmaz.","notice");
@@ -59,11 +59,19 @@ function showError(e:unknown){scanNote.textContent=String(e);}
 async function openTool(target:"defender"|"uac"|"cache"|"winget"){try{await invoke("open_system_tool",{target});}catch(e){showError(e);}}
 async function openSite(a:Entry){try{await invoke("open_website",{name:a.Name});}catch(e){showError(e);}}
 async function launch(a:Entry){try{await invoke("launch_application",{name:a.Name});}catch(e){showError(e);}}
+function showReboot(){
+  const reasons=inventory?.reboot_reasons??[];
+  openPopup("Windows yeniden başlatma kayıtları",
+    el("p",inventory?.reboot_pending===true?"Windows yeniden başlatma işareti bildirdi.":"Kesin yeniden başlatma gereksinimi doğrulanmadı."),
+    ...reasons.map(reason=>el("p",reason)),
+    el("p","Tamga yalnızca okuma yapar; eski bir kayıt bulunabilir. Windows Update ekranından kontrol edebilirsin.","muted"));
+}
 function showSecurity(){
   openPopup("Güvenlik Merkezi",
     el("p",inventory?.winget_version?"WinGet: "+inventory.winget_version:"WinGet: doğrulanamadı"),
     el("p",inventory?.uac_enabled===true?"UAC: Etkin":inventory?.uac_enabled===false?"UAC: Devre dışı":"UAC: Doğrulanamadı"),
-    el("p",inventory?.reboot_pending===true?"Windows: yeniden başlatma bekleniyor":"Yeniden başlatma durumu kesin olarak doğrulanmadı."),
+    el("p",inventory?.reboot_pending===true?"Windows: yeniden başlatma işareti var":"Yeniden başlatma gereksinimi kesin olarak doğrulanmadı."),
+    ...(inventory?.reboot_reasons??[]).map(reason=>el("p",reason,"muted")),
     el("p","Defender koruma durumu bu önizlemede ölçülmez. Windows Güvenliği üzerinden kontrol edebilirsin.","muted"),
     button("Windows Güvenliği'ni aç","Microsoft Defender / Windows Güvenliği",()=>openTool("defender")),
     button("UAC ayarlarını aç","Windows UAC ayarları",()=>openTool("uac")));
@@ -119,8 +127,9 @@ function renderStats(){
  catalogStat.textContent=catalog.Applications.length+" uygulama · "+catalog.Categories.length+" kategori";
  installedStat.textContent=scanning?"Sistem taranıyor…":inventory?installed+" kurulu"+(!inventory.complete?" (doğrulanan)":""):"Tarama bekleniyor";
  updateStat.textContent=inventory?inventory.packages.filter(p=>p.available).length+" güncelleme":"Güncellemeler —";
- rebootStat.hidden=inventory?.reboot_pending!==true;
- rebootStat.textContent="Yeniden başlatma bekliyor";
+ rebootStat.hidden=!(inventory?.reboot_reasons?.length);
+ rebootStat.classList.toggle("warn",inventory?.reboot_pending===true);
+ rebootStat.textContent=inventory?.reboot_pending===true?"Windows yeniden başlatma kaydı":"Bekleyen dosya kaydı";
  renderTools();
 }
 function render(){

@@ -19,6 +19,7 @@ pub struct Inventory {
     pub complete: bool,
     pub error: Option<String>,
     pub reboot_pending: Option<bool>,
+    pub reboot_reasons: Vec<String>,
     pub uac_enabled: Option<bool>,
 }
 
@@ -188,12 +189,14 @@ pub fn parse_list(output: &str) -> (Vec<Package>, bool) {
 }
 
 pub fn scan() -> Inventory {
+    let (reboot_pending, reboot_reasons) = reboot_status();
     let mut result = Inventory {
         winget_version: None,
         packages: vec![],
         complete: false,
         error: None,
-        reboot_pending: reboot_pending(),
+        reboot_pending,
+        reboot_reasons,
         uac_enabled: uac_enabled(),
     };
     match read_winget(ReadOperation::Version) {
@@ -327,28 +330,49 @@ fn reg_query(key: &str, value: Option<&str>) -> Option<String> {
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
-fn reboot_pending() -> Option<bool> {
+/// reg.exe renders a REG_MULTI_SZ value with literal \0 separators.
+#[cfg(any(windows, test))]
+fn pending_file_data(output: &str) -> bool {
+    output.lines().any(|line| {
+        let line = line.trim_start();
+        let Some(rest) = line.strip_prefix("PendingFileRenameOperations") else {
+            return false;
+        };
+        if !rest.starts_with(char::is_whitespace) {
+            return false;
+        }
+        let Some(data) = rest.trim_start().strip_prefix("REG_MULTI_SZ") else {
+            return false;
+        };
+        data.split("\\0").any(|entry| !entry.trim_matches(|c: char| c.is_whitespace() || c == '\0').is_empty())
+    })
+}
+
+fn reboot_status() -> (Option<bool>, Vec<String>) {
     #[cfg(windows)]
     {
-        let keys = [
-            r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending",
-            r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired",
-        ];
-        if keys.iter().any(|key| reg_query(key, None).is_some())
-            || reg_query(
-                r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager",
-                Some("PendingFileRenameOperations"),
-            )
-            .is_some()
-        {
-            return Some(true);
+        let mut reasons = Vec::new();
+        for (key, reason) in [
+            (r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending", "Windows bileşen hizmeti (CBS): RebootPending kaydı var."),
+            (r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired", "Windows Update: RebootRequired kaydı var."),
+        ] {
+            if reg_query(key, None).is_some() {
+                reasons.push(reason.to_owned());
+            }
         }
-        // Missing and inaccessible keys are indistinguishable with reg.exe; don't assert no reboot.
-        None
+        let confirmed = !reasons.is_empty();
+        if reg_query(
+            r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager",
+            Some("PendingFileRenameOperations"),
+        ).is_some_and(|output| pending_file_data(&output)) {
+            reasons.push("Session Manager: boş olmayan PendingFileRenameOperations kaydı var. Bu tek başına yeniden başlatma gerektiğini kanıtlamaz; eski bir kayıt olabilir.".into());
+        }
+        // Absence and inaccessible keys are indistinguishable with reg.exe.
+        (confirmed.then_some(true), reasons)
     }
     #[cfg(not(windows))]
     {
-        None
+        (None, Vec::new())
     }
 }
 fn uac_enabled() -> Option<bool> {
@@ -443,6 +467,13 @@ pub fn launch_target(name: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ignores_empty_pending_file_values() {
+        assert!(!pending_file_data("    PendingFileRenameOperations    REG_MULTI_SZ    "));
+        assert!(!pending_file_data(r"    PendingFileRenameOperations    REG_MULTI_SZ    \0\0"));
+        assert!(!pending_file_data("    Unrelated    REG_MULTI_SZ    C:\\file"));
+        assert!(pending_file_data(r"    PendingFileRenameOperations    REG_MULTI_SZ    \??\C:\Temp\old.dll\0\0"));
+    }
     fn row(name: &str, id: &str, version: &str, available: &str, source: &str) -> String {
         format!("{name:24}{id:32}{version:17}{available:17}{source}")
     }

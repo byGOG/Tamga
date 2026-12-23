@@ -127,3 +127,19 @@ nav button { display:flex; justify-content:space-between; align-items:center; ga
 .drawer-footer { padding:12px 18px;display:flex;gap:7px;flex-wrap:wrap; border-top:1px solid #34414e;background:#202b35; }
 @media(max-width:900px){.app-card{grid-template-columns:36px minmax(0,1fr);gap:8px;padding:8px;} .app-card .card-actions{grid-column:2;justify-content:flex-end;flex-wrap:wrap;} .app-icon{width:36px;height:36px;} .actions .count{flex-basis:100%;} }
 @media(max-height:700px){.top{padding:9px;gap:6px;}.workspace{gap:6px;}.notice{padding:5px 8px;}.section-heading h2{font-size:16px;}}
+
+/* Keep system tools reachable while scrolling only the category list. */
+.sidebar { min-height:0; overflow:hidden; }
+.sidebar > .brand, .sidebar > .side-label, .sidebar > .side-tools { flex:none; }
+.sidebar > nav { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-gutter:stable; }
+.sidebar > nav button { flex:none; }
+.sidebar > .side-tools { margin-top:8px; }
+button.pill { border-color:transparent; }
+button.pill:hover { border-color:#86c9fb; }
+@media(max-height:700px) {
+  .sidebar { padding:10px 9px; gap:4px; }
+  .sidebar .brand { margin-bottom:5px; }
+  .sidebar > .side-tools { gap:4px; margin-top:5px; }
+  .side-action { padding:5px 7px; }
+  .side-action-text small { margin-top:1px; }
+}

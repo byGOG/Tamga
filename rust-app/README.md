@@ -31,3 +31,6 @@ npm run build
 ```
 
 Testler gerçek katalog ve saf argüman üretimini kontrol eder. WinGet veya paket işlemi başlatmaz. Windows CI yalnızca derler; EXE'yi çalıştırmaz. Özellik envanteri ve sonraki aşamalar: [MIGRATION.md](MIGRATION.md).
+
+Sol panelde yalnızca kategoriler kaydırılır; sistem araçları altta sabit kalır.
+Yeniden başlatma rozetine tıklayarak hangi Windows kayıt sinyalinin bulunduğunu görebilirsiniz. Boş PendingFileRenameOperations değerleri yok sayılır; dolu bir dosya işlemi kaydı tek başına yeniden başlatma gereksinimi olarak gösterilmez. Kayıtlar değiştirilmez.
