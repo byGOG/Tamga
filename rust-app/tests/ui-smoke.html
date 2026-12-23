@@ -1,0 +1,39 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Tamga UI test</title>
+<div id="app"></div>
+<script>
+window.__TAURI_INTERNALS__={invoke:async command=>{
+ if(command==="catalog")return (await fetch("/fixture.json")).json();
+ if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
+ if(command==="check_package")return null;
+ throw Error(command);
+}};
+</script>
+<!-- assets -->
+<script type="module">
+const find=s=>document.querySelector(s);
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+try {
+ for(let n=0;n<100&&!find(".inspect");n++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(find(".inspect"),"No package control");
+ const tools=find(".side-tools");
+ const y=tools.getBoundingClientRect().top;
+ find("nav").scrollTop=500;
+ assert(tools.getBoundingClientRect().top===y&&tools.getBoundingClientRect().bottom<=innerHeight,"Sidebar overflow");
+ assert(find(".cards").clientHeight>80,"List collapsed");
+ const search=find("input[type=search]");
+ search.value="Mozilla Firefox";search.dispatchEvent(new Event("input"));
+ assert(document.querySelectorAll(".app-card").length===1,"Search failed");
+ find(".inspect").click();
+ await new Promise(resolve=>setTimeout(resolve,30));
+ assert(find(".state.missing"),"Exact lookup failed");
+ find('[data-layout="grid"]').click();
+ assert(find(".gallery"),"Grid missing");
+ for(const title of ["WinGet","Güvenlik Merkezi","Hakkında"]){
+   find('button[aria-label="'+title+'"]').click();
+   const dialog=find("dialog[open]");
+   assert(dialog&&dialog.getBoundingClientRect().bottom<=innerHeight,"Dialog "+title);
+   dialog.close();
+ }
+ document.body.dataset.result="pass";
+}catch(e){document.body.dataset.failure=String(e);}
+</script></html>

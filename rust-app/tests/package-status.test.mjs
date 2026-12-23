@@ -14,3 +14,11 @@ test("no usable offered version is not an update", () => {
     assert.equal(updateKind({installed:"1.0",available}),null);
   assert.equal(installedVersionKnown("0.0.1-preview"),true);
 });
+
+import {searchMatch} from "../src/package-status.ts";
+test("Turkish search tolerates ASCII input and matches across fields",()=>{
+ assert.ok(searchMatch("iletisim sifre","İletişim","Şifre yöneticisi"));
+ assert.ok(searchMatch("IŞIK","isik"));
+ assert.ok(searchMatch("  ","Tamga"));
+ assert.equal(searchMatch("firefox","Google Chrome"),false);
+});

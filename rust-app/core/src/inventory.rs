@@ -261,6 +261,31 @@ pub fn scan() -> Inventory {
     result
 }
 
+// Only query a validated package from the bundled catalog. No user-supplied CLI flags.
+pub fn check_package(name: &str) -> Result<Option<Package>, String> {
+    let catalog = Catalog::bundled()?;
+    let app = catalog.applications.iter().find(|a| a.name == name).ok_or("Kayıt bulunamadı")?;
+    let source = app.package_source()?;
+    let id = app.id.as_deref().ok_or("Paket kimliği yok")?;
+    let result = run_winget(&["list", "--id", id, "--exact", "--source", source, "--disable-interactivity"])?;
+    exact_result(id, result)
+}
+
+fn exact_result(id: &str, result: ReadResult) -> Result<Option<Package>, String> {
+    // APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
+    if !result.success && result.code.map(|c| c as u32) == Some(0x8A150014)
+        && result.stderr.trim().is_empty() {
+        return Ok(None);
+    }
+    if result.success {
+        let (rows, _) = parse_list(&result.stdout);
+        if let Some(package) = rows.into_iter().find(|p| p.id.eq_ignore_ascii_case(id)) {
+            return Ok(Some(package));
+        }
+    }
+    Err("WinGet kurulum durumunu doğrulayamadı.".into())
+}
+
 pub fn package_details(name: &str) -> Result<ReadResult, String> {
     let catalog = Catalog::bundled()?;
     let app = catalog
@@ -443,6 +468,15 @@ pub fn launch_target(name: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exact_lookup_does_not_treat_errors_as_absence() {
+        let response = |code: u32| ReadResult {
+            success: code == 0, code: Some(code as i32), stdout: String::new(), stderr: String::new()
+        };
+        assert_eq!(exact_result("Example.App", response(0x8A150014)).unwrap(), None);
+        assert!(exact_result("Example.App", response(1)).is_err());
+        assert!(exact_result("Example.App", response(0)).is_err());
+    }
     fn row(name: &str, id: &str, version: &str, available: &str, source: &str) -> String {
         format!("{name:24}{id:32}{version:17}{available:17}{source}")
     }

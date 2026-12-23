@@ -32,7 +32,12 @@ npm run build
 
 Testler gerçek katalog ve saf argüman üretimini kontrol eder. WinGet veya paket işlemi başlatmaz. Windows CI yalnızca derler; EXE'yi çalıştırmaz. Özellik envanteri ve sonraki aşamalar: [MIGRATION.md](MIGRATION.md).
 
-Sol panelde yalnızca kategoriler kaydırılır; sistem araçları altta sabit kalır.
 Sol panelde yalnızca kategoriler kaydırılır; sistem araçları altta sabit kalır. Yalnızca Windows Update veya CBS yeniden başlatma işareti varsa Güvenlik Merkezi içinde gösterilir. Kayıtlar değiştirilmez.
 
 Güncelleme Merkezi, WinGet'in sürüm bilgisi olan güncellemelerini ve kurulu sürümü bilinmeyen paketleri ayrı gösterir. Sürümü belirsiz paketler kesin güncelleme sayısına eklenmez. Özet kartlar ve filtreler yalnızca tarama verisini kullanır. Ön yüz sınıflandırma testleri: `npm test`.
+
+## Paket merkezi
+
+Arama tüm kategorilerde çalışır ve Türkçe karakterlerin ASCII karşılıklarını da kabul eder. Liste veya kart tercihi cihazda saklanır. Durum filtreleri geçerli arama ve kategoriye uygulanır. Eksik taramada **Kontrol et** yalnızca seçilen katalog kimliği ve kaynağı için WinGet listesi sorgular. "Kurulu değil" sonucu o kaynakta eşleşme bulunmadığını belirtir. Elle taşınmış veya farklı kaynaklardan edinilmiş kopyalar algılanmayabilir. F5 yeni tarama başlatır ve tekil sonuçları sıfırlar.
+
+Tarayıcı testi, derlenmiş ön yüzü örnek WinGet yanıtlarıyla çalıştırır. Gerçek paket işlemi başlatmaz.

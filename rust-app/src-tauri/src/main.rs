@@ -38,6 +38,13 @@ async fn scan_system() -> Result<Inventory, String> {
 }
 
 #[tauri::command]
+async fn check_package(name: String) -> Result<Option<inventory::Package>, String> {
+    tauri::async_runtime::spawn_blocking(move || inventory::check_package(&name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn package_details(name: String) -> Result<ReadResult, String> {
     tauri::async_runtime::spawn_blocking(move || inventory::package_details(&name))
         .await
@@ -78,6 +85,7 @@ fn main() {
             read_winget,
             open_website,
             scan_system,
+            check_package,
             package_details,
             launch_application,
             open_system_tool
