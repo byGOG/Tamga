@@ -56,8 +56,8 @@ preview.disabled = true;
 const clear = el("button", "Seçimi temizle");
 clear.disabled = true;
 actions.append(total, opSelect, clear, preview);
-const tools = el("section", "", "tools");
-tools.append(el("h2", "WinGet durumu"));
+const tools = el("details", "", "tools");
+tools.append(el("summary", "WinGet durumu"));
 const toolButtons = el("div", "", "tool-buttons");
 const readButtons: HTMLButtonElement[] = [];
 const output = el("pre", "WinGet henüz sorgulanmadı.");
@@ -101,7 +101,7 @@ function renderNav() {
   for (const item of [{Name:"", Display:"Tüm uygulamalar"}, ...catalog.Categories]) {
     const b = el("button", item.Display, item.Name === category ? "active" : "");
     b.setAttribute("aria-pressed", String(item.Name === category));
-    b.onclick = () => { category = item.Name; renderNav(); render(); };
+    b.onclick = () => { category = item.Name; renderNav(); render(); grid.scrollTop = 0; };
     nav.append(b);
   }
 }
@@ -145,7 +145,7 @@ function render() {
   }
   setSelection();
 }
-search.oninput = render;
+search.oninput = () => { render(); grid.scrollTop = 0; };
 clear.onclick = () => { selected.clear(); render(); };
 preview.onclick = async () => {
   const names = [...selected];
