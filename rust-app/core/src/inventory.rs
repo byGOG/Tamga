@@ -330,24 +330,6 @@ fn reg_query(key: &str, value: Option<&str>) -> Option<String> {
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
-/// reg.exe renders a REG_MULTI_SZ value with literal \0 separators.
-#[cfg(any(windows, test))]
-fn pending_file_data(output: &str) -> bool {
-    output.lines().any(|line| {
-        let line = line.trim_start();
-        let Some(rest) = line.strip_prefix("PendingFileRenameOperations") else {
-            return false;
-        };
-        if !rest.starts_with(char::is_whitespace) {
-            return false;
-        }
-        let Some(data) = rest.trim_start().strip_prefix("REG_MULTI_SZ") else {
-            return false;
-        };
-        data.split("\\0").any(|entry| !entry.trim_matches(|c: char| c.is_whitespace() || c == '\0').is_empty())
-    })
-}
-
 fn reboot_status() -> (Option<bool>, Vec<String>) {
     #[cfg(windows)]
     {
@@ -361,12 +343,6 @@ fn reboot_status() -> (Option<bool>, Vec<String>) {
             }
         }
         let confirmed = !reasons.is_empty();
-        if reg_query(
-            r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager",
-            Some("PendingFileRenameOperations"),
-        ).is_some_and(|output| pending_file_data(&output)) {
-            reasons.push("Session Manager: boş olmayan PendingFileRenameOperations kaydı var. Bu tek başına yeniden başlatma gerektiğini kanıtlamaz; eski bir kayıt olabilir.".into());
-        }
         // Absence and inaccessible keys are indistinguishable with reg.exe.
         (confirmed.then_some(true), reasons)
     }
@@ -467,13 +443,6 @@ pub fn launch_target(name: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn ignores_empty_pending_file_values() {
-        assert!(!pending_file_data("    PendingFileRenameOperations    REG_MULTI_SZ    "));
-        assert!(!pending_file_data(r"    PendingFileRenameOperations    REG_MULTI_SZ    \0\0"));
-        assert!(!pending_file_data("    Unrelated    REG_MULTI_SZ    C:\\file"));
-        assert!(pending_file_data(r"    PendingFileRenameOperations    REG_MULTI_SZ    \??\C:\Temp\old.dll\0\0"));
-    }
     fn row(name: &str, id: &str, version: &str, available: &str, source: &str) -> String {
         format!("{name:24}{id:32}{version:17}{available:17}{source}")
     }

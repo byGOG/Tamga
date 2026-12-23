@@ -41,8 +41,8 @@ sidebar.append(brand,el("p","KATEGORİLER","side-label"),nav,sideTools);
 const workspace=el("main","","workspace");shell.append(sidebar,workspace);
 const top=el("header","","top");const heading=el("h1","Paket merkezi");const search=el("input");search.type="search";search.placeholder="Uygulama veya paket kimliği ara…";search.setAttribute("aria-label","Uygulama ara");
 const topLine=el("div","","top-line");topLine.append(heading,search);
-const stats=el("div","","stats");const catalogStat=el("span","Katalog yükleniyor…","pill");const installedStat=el("span","Tarama bekleniyor","pill");const updateStat=el("span","Güncellemeler —","pill");const rebootStat=button("","Yeniden başlatma kaydı ayrıntıları",showReboot,"pill");rebootStat.hidden=true;
-stats.append(catalogStat,installedStat,updateStat,rebootStat);top.append(topLine,stats);
+const stats=el("div","","stats");const catalogStat=el("span","Katalog yükleniyor…","pill");const installedStat=el("span","Tarama bekleniyor","pill");const updateStat=el("span","Güncellemeler —","pill");
+stats.append(catalogStat,installedStat,updateStat);top.append(topLine,stats);
 const sectionHeading=el("div","","section-heading");const categoryTitle=el("h2","Tüm uygulamalar");const help=button("F1","Klavye yardımı",showHelp);const status=el("span","","muted");sectionHeading.append(categoryTitle,status,help);
 const notice=el("p","Önizleme: kurulum, güncelleme ve kaldırma yalnızca planlanır; paket değişikliği yapılmaz.","notice");
 const scanNote=el("p","WinGet taraması bekleniyor…","scan-note");scanNote.setAttribute("role","status");
@@ -85,14 +85,6 @@ function showError(e:unknown){scanNote.textContent=String(e);}
 async function openTool(target:"defender"|"uac"|"cache"|"winget"){try{await invoke("open_system_tool",{target});}catch(e){showError(e);}}
 async function openSite(a:Entry){try{await invoke("open_website",{name:a.Name});}catch(e){showError(e);}}
 async function launch(a:Entry){try{await invoke("launch_application",{name:a.Name});}catch(e){showError(e);}}
-function showReboot(){
- const reasons=inventory?.reboot_reasons??[];
- systemPopup("Windows yeniden başlatma kayıtları",
-  panelHero("↻",inventory?.reboot_pending===true?"Windows yeniden başlatma işareti":"Dosya işlemi kaydı", "Yeniden başlatma bilgisi uygulama güncellemelerinden bağımsızdır.","amber"),
-  statusList(...reasons.map(reason=>statusLine("Kayıt defteri sinyali",reason,"Kayıt var","amber"))),
-  diagnostics("Tamga kayıtları değiştirmez. Eski kayıtlar bulunabilir; Windows Update ekranından kontrol edebilirsin."),
-  panelActions(button("Yeniden tara","Sistem taramasını yenile",refreshFromPopup,"primary")));
-}
 function showSecurity(){
  const uac=inventory?.uac_enabled;
  const reboot=inventory?.reboot_pending===true;
@@ -103,7 +95,7 @@ function showSecurity(){
    statusLine("WinGet",inventory?.winget_version??"Sürüm doğrulanamadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral"),
    statusLine("Kullanıcı Hesabı Denetimi (UAC)","Windows yetki denetimi",uac===true?"Etkin":uac===false?"Devre dışı":"Belirsiz",uac===true?"green":uac===false?"amber":"neutral"),
    statusLine("Microsoft Defender","Koruma durumu bu önizlemede ölçülmüyor.","Ölçülmedi"),
-   statusLine("Yeniden başlatma",reasons.length?reasons.join(" "):"Kesin gereksinim doğrulanmadı.",reboot?"Windows işareti":reasons.length?"Dosya kaydı":"Belirsiz",reboot?"amber":"neutral")),
+   ...(reboot?[statusLine("Yeniden başlatma",reasons.join(" "),"Windows işareti","amber")]:[])),
   panelActions(button("Windows Güvenliği","Windows Güvenliği'ni aç",()=>openTool("defender"),"primary"),button("UAC ayarları","UAC ayarlarını aç",()=>openTool("uac")),button("Yenile","Sistem taramasını yenile",refreshFromPopup)));
 }
 function showAbout(){
@@ -169,9 +161,6 @@ function renderStats(){
  catalogStat.textContent=catalog.Applications.length+" uygulama · "+catalog.Categories.length+" kategori";
  installedStat.textContent=scanning?"Sistem taranıyor…":inventory?installed+" kurulu"+(!inventory.complete?" (doğrulanan)":""):"Tarama bekleniyor";
  updateStat.textContent=inventory?updateText():"Güncellemeler —";
- rebootStat.hidden=!(inventory?.reboot_reasons?.length);
- rebootStat.classList.toggle("warn",inventory?.reboot_pending===true);
- rebootStat.textContent=inventory?.reboot_pending===true?"Windows yeniden başlatma kaydı":"Bekleyen dosya kaydı";
  renderTools();
 }
 function updateDashboard(){
