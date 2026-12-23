@@ -1,3 +1,4 @@
+pub mod inventory;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -290,9 +291,13 @@ pub struct ReadResult {
     pub stderr: String,
 }
 pub fn read_winget(op: ReadOperation) -> Result<ReadResult, String> {
+    run_winget(read_args(op))
+}
+
+pub(crate) fn run_winget(args: &[&str]) -> Result<ReadResult, String> {
     #[cfg(not(windows))]
     {
-        let _ = op;
+        let _ = args;
         Err("WinGet yalnızca Windows üzerinde kullanılabilir.".into())
     }
     #[cfg(windows)]
@@ -305,7 +310,7 @@ pub fn read_winget(op: ReadOperation) -> Result<ReadResult, String> {
             .join("WindowsApps")
             .join("winget.exe");
         let output = std::process::Command::new(exe)
-            .args(read_args(op))
+            .args(args)
             .creation_flags(0x08000000)
             .output()
             .map_err(|e| format!("WinGet açılamadı: {e}"))?;

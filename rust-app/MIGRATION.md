@@ -8,15 +8,15 @@ Referans: main @ 32d7367503dd784c1644f933210bd4fcd288d8a8, Tamga.ps1 (5.004 sat�
 | Import-TamgaCatalog, resmi site, Get-TamgaLogoCatalog | Şema 1 gömülü, doğrulama, HTTPS açma, tüm kayıtlar, LogoKey ve yerel vendor logoları | Katalog/marka verisi ağ yenileme ve atomik cache |
 | Update-AppList, Set-ActiveCategory, arama/çoklu seçim | Arama, kategori, çoklu seçim ve temizleme | Hepsini seç, kategori eşleştirme, detay çekmecesi, kurulu durum rozetleri |
 | Resolve-WingetExecutable | WindowsApps alias; komut satırı araması yok | App Installer paket konumunu güvenli WinRT/Windows API ile bulma, eksik alias onarım akışı |
-| Start/Complete-SystemScan, ConvertFrom-WingetUpgradeOutput | Salt okunur sürüm/liste/güncellemeler; ham çıktı | Yerelleştirilmiş çıktı ayrıştırma veya WinGet API, 5 dk cache, uygulama durumları, tam eşleşme, parse hatasında Unknown |
-| Invoke-WingetSearchInTerminal, Show-AppDetail, Get-AppDetail* | Katalog adı, açıklaması, kimliği | Harici paket araması, WinGet show metadata, lisans/yayıncı/mimari/sürüm |
+| Start/Complete-SystemScan, ConvertFrom-WingetUpgradeOutput | Açılış/F5 taraması, EN/TR tablo ayrıştırma, tam paket kimliği durumları, belirsiz durum | 5 dk cache, WinGet API veya daha kapsamlı yerel dil/Unicode testleri |
+| Invoke-WingetSearchInTerminal, Show-AppDetail, Get-AppDetail* | Katalog + WinGet show ayrıntıları, bilinen alanlar, ham çıktı | Harici paket araması ve daha kapsamlı metadata yerelleştirmesi |
 | Start-NextInstall, Get-PackageOperationArguments, Initialize-MicrosoftStoreSource, Add-RequiredPackageDependencies | Güvenli argüman planı, katalog kaynak ve ek paket ayrımı | Onaylı native yürütücü, kaynak anlaşmaları, Store retry, ek paket sürümü/skip doğrulaması, WebView2 bağımlılığı, etkileşimli fallback |
 | Start-InstallQueueExecution, Complete-InstallQueue, Test-PackageOperationApplied | Seçili paketlerin işlem planı | Seri işlem kuyruğu, iptal, işlem çıktısı, durum doğrulama, ilerleme, çıkış kodu, Discord pencere watcher değerlendirmesi |
 | Request-AppUninstall | Yalnızca plan | Açık kaldırma onayı, kurulu paket kimliği, işlem sonucu ve tarama |
 | Save-TamgaOfflineReceipt, paket indirme | Tamga packages dizini için plan | İndirme kuyruğu, dosya/doğrulama/receipt, offline kurulum |
-| Set-UpdateCenterPackages, Start-NextUpdate | Ham güncelleme listesi ve katalog paket planı | Katalog dışı paketler dahil seçilebilir güncelleme listesi, sürümler ve kaynak, seri yürütme |
-| Start-SecurityScan, Test-TamgaPendingReboot | Henüz yok | Salt okunur Windows koruması, UAC, kaynak/katalog bütünlüğü, yeniden başlatma ve Windows Sandbox |
-| Resolve-TamgaLaunchTarget, Start-TamgaInstalledApp | Henüz yok | Başlat menüsü/registry güvenli executable çözümleme |
+| Set-UpdateCenterPackages, Start-NextUpdate | Güncelleme merkezi, sürümler, katalog içi plan ve katalog dışı salt okunur kayıtlar | Katalog dışı seçim ve seri yürütme |
+| Start-SecurityScan, Test-TamgaPendingReboot | UAC okuma, pozitif yeniden başlatma sinyali, WinGet durumu, Windows Güvenliği/UAC kısayolları | Defender koruma sorgusu, kaynak bütünlüğü, daha kesin reboot ve Sandbox denetimi |
+| Resolve-TamgaLaunchTarget, Start-TamgaInstalledApp | Başlat menüsünde eşleşen uygulama kısayolunu açma | Registry/AppUserModelID kapsamı ve özel alias çözümleme |
 | Invoke-TamgaCatalogCommand | PowerShell kayıtları site olarak görüntülenir, komut saklanır ama UI'ya verilmez | İncelenmiş/izinli, açıkça onaylı işlem politikası; uzaktan betik otomatik yürütülmez |
 | Save/Import-FailedOperations, Failure Center | Henüz yok | Kalıcı hata geçmişi, retry, güvenli log |
 | Get-TamgaLocalVersion, Start/Complete-TamgaSelfUpdate, install.ps1, .bat | Ayrı sürüm ve build | İmzalı artifact + güncelleme doğrulama, rollback; mevcut 1.x kullanıcıları için geçiş tasarımı |

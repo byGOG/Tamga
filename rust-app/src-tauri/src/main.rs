@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use tamga_core::inventory::{self, Inventory, SystemShortcut};
 use tamga_core::{Catalog, Operation, Plan, ReadOperation, ReadResult};
 use tauri_plugin_opener::OpenerExt;
 
@@ -29,6 +30,45 @@ fn open_website(app: tauri::AppHandle, name: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn scan_system() -> Result<Inventory, String> {
+    tauri::async_runtime::spawn_blocking(inventory::scan)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn package_details(name: String) -> Result<ReadResult, String> {
+    tauri::async_runtime::spawn_blocking(move || inventory::package_details(&name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn launch_application(app: tauri::AppHandle, name: String) -> Result<(), String> {
+    let path = inventory::launch_target(&name)?;
+    app.opener()
+        .open_path(path.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_system_tool(app: tauri::AppHandle, target: SystemShortcut) -> Result<(), String> {
+    match target {
+        SystemShortcut::Defender => app.opener().open_url("windowsdefender:", None::<&str>),
+        SystemShortcut::WinGet => app.opener().open_url(
+            "https://learn.microsoft.com/windows/package-manager/winget/",
+            None::<&str>,
+        ),
+        target => {
+            let path = inventory::shortcut_target(target)?;
+            app.opener()
+                .open_path(path.to_string_lossy().into_owned(), None::<&str>)
+        }
+    }
+    .map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -36,7 +76,11 @@ fn main() {
             catalog,
             plan_packages,
             read_winget,
-            open_website
+            open_website,
+            scan_system,
+            package_details,
+            launch_application,
+            open_system_tool
         ])
         .run(tauri::generate_context!())
         .expect("Tamga başlatılamadı");
