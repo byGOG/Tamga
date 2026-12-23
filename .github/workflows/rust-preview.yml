@@ -29,6 +29,7 @@ jobs:
           node-version: '22'
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: npm run tauri -- build --no-bundle -- --locked
       - uses: actions/upload-artifact@v4

@@ -34,3 +34,5 @@ Testler gerçek katalog ve saf argüman üretimini kontrol eder. WinGet veya pak
 
 Sol panelde yalnızca kategoriler kaydırılır; sistem araçları altta sabit kalır.
 Yeniden başlatma rozetine tıklayarak hangi Windows kayıt sinyalinin bulunduğunu görebilirsiniz. Boş PendingFileRenameOperations değerleri yok sayılır; dolu bir dosya işlemi kaydı tek başına yeniden başlatma gereksinimi olarak gösterilmez. Kayıtlar değiştirilmez.
+
+Güncelleme Merkezi, WinGet'in sürüm bilgisi olan güncellemelerini ve kurulu sürümü bilinmeyen paketleri ayrı gösterir. Sürümü belirsiz paketler kesin güncelleme sayısına eklenmez. Özet kartlar ve filtreler yalnızca tarama verisini kullanır. Ön yüz sınıflandırma testleri: `npm test`.
