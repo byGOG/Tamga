@@ -2,9 +2,9 @@ name: Rust preview
 on:
   push:
     branches: [rust-migration]
-    paths: ['rust-app/**', 'catalog.json', '.github/workflows/rust-preview.yml']
+    paths: ['rust-app/**', 'catalog.json', 'logos.json', 'assets/**', '.github/workflows/rust-preview.yml']
   pull_request:
-    paths: ['rust-app/**', 'catalog.json', '.github/workflows/rust-preview.yml']
+    paths: ['rust-app/**', 'catalog.json', 'logos.json', 'assets/**', '.github/workflows/rust-preview.yml']
 permissions:
   contents: read
 jobs:

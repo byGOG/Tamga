@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import "./style.css";
+import { logoPaths } from "./generated/logo-paths";
 
 type Entry = {
   Name: string; Description: string; Category: string; Initial: string;
@@ -26,7 +27,11 @@ const root = document.querySelector<HTMLDivElement>("#app")!;
 const shell = el("div", "", "shell");
 root.append(shell);
 const sidebar = el("aside", "", "sidebar");
-const brand = el("div", "Tamga", "brand");
+const brand = el("div", "", "brand");
+const brandImage = el("img");
+brandImage.src = "/brand-logos/tamga.png";
+brandImage.alt = "";
+brand.append(brandImage, el("span", "Tamga"));
 sidebar.append(brand, el("p", "Rust önizleme · 0.1.0", "muted"));
 const nav = el("nav");
 nav.setAttribute("aria-label", "Kategoriler");
@@ -116,7 +121,22 @@ function render() {
   if (!visible.length) grid.append(el("p", "Eşleşen uygulama bulunamadı.", "muted"));
   for (const a of visible) {
     const card = el("article", "", "app-card");
-    const icon = el("div", a.Initial, "app-icon");
+    const icon = el("div", "", "app-icon");
+    const initial = el("span", a.Initial, "app-initial");
+    icon.append(initial);
+    if (Object.hasOwn(logoPaths, a.Name)) {
+      const image = el("img");
+      image.alt = "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.addEventListener("load", () => {
+        icon.classList.add("has-logo");
+        icon.style.removeProperty("background-color");
+      }, {once: true});
+      image.addEventListener("error", () => image.remove(), {once: true});
+      icon.append(image);
+      image.src = logoPaths[a.Name];
+    }
     if (/^#[0-9a-f]{6}$/i.test(a.Color)) icon.style.backgroundColor = a.Color;
     icon.setAttribute("aria-hidden", "true");
     const content = el("div", "", "app-content");

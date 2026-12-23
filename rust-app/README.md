@@ -17,7 +17,7 @@ Derlemek için `npm run tauri -- build --no-bundle`. NSIS paketini üretmek içi
 ## İlk aşamanın kapsamı
 
 - Mevcut kök `catalog.json` doğrudan Rust ikilisine gömülür; şema 1, kategoriler, açıklamalar, paket kimlikleri, ek paketler, site eşlemeleri, renk ve logo anahtarları korunur.
-- 154 kayıt / 21 kategori kaynakta mevcut; arama, filtre, seçim ve HTTPS resmi siteleri.
+- 154 kayıt / 21 kategori kaynakta mevcut; arama, filtre, seçim, HTTPS resmi siteleri ve yerel marka logoları. Logolar mevcut logos.json, vendor PNG dosyaları ve iki eski gömülü görselden derlemede hazırlanır; ağ isteği gerekmez. `scripts/legacy-extras.json` önceki Tamga.ps1 içindeki DiskGenius ve YouTube Auto HD + FPS görsellerini korur; `logo-overrides.json` eski vendor eşlemelerinden taşındı.
 - Kurulum/güncelleme/kaldırma/indirme için katalogdan doğrulanan argüman planı. WinGet ve msstore ayrımı, Notepad++ kimliği, ek paketler ve tam kimlik eşleşmesi.
 - WinGet sürümü, kurulu paketler ve güncellemeler yalnızca kullanıcı isteğiyle ham sonuç olarak görüntülenir. WinGet alias yoksa anlaşılır hata gösterilir. Kaynak anlaşmaları otomatik kabul edilmez.
 - **Paket değişiklikleri ve PowerShell betikleri çalıştırılmaz.** Önizleme komutları Rust'ta planlanır, UI'ya sadece gösterim için gönderilir; komut/shell yürütme IPC'si yoktur. Uygulama verisi katalogdan gelir; frontend serbest EXE, URL, kaynak, argüman veya dosya yolu gönderemez.

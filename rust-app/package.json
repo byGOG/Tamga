@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "predev": "node scripts/prepare-logos.mjs",
+    "prebuild": "node scripts/prepare-logos.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0"

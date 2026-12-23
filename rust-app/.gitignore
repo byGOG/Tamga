@@ -1,3 +1,5 @@
 node_modules/
 dist/
 **/target/
+public/brand-logos/
+src/generated/
