@@ -267,6 +267,10 @@ pub fn check_package(name: &str) -> Result<Option<Package>, String> {
     let app = catalog.applications.iter().find(|a| a.name == name).ok_or("Kayıt bulunamadı")?;
     let source = app.package_source()?;
     let id = app.id.as_deref().ok_or("Paket kimliği yok")?;
+    check_id(id, source)
+}
+
+pub(crate) fn check_id(id: &str, source: &str) -> Result<Option<Package>, String> {
     let result = run_winget(&["list", "--id", id, "--exact", "--source", source, "--disable-interactivity"])?;
     exact_result(id, result)
 }

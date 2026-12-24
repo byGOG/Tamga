@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod packages;
 use tamga_core::inventory::{self, Inventory, SystemShortcut};
 use tamga_core::{Catalog, Operation, Plan, ReadOperation, ReadResult};
 use tauri_plugin_opener::OpenerExt;
@@ -82,6 +83,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             catalog,
             plan_packages,
+            packages::execute_packages,
+            packages::stop_packages,
             read_winget,
             open_website,
             scan_system,

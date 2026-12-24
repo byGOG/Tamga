@@ -1,3 +1,4 @@
+pub mod execution;
 pub mod inventory;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -61,6 +62,8 @@ pub enum Operation {
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct Plan {
+    pub id: String,
+    pub source: String,
     pub name: String,
     pub args: Vec<String>,
 }
@@ -244,20 +247,22 @@ fn package_plan(
         Operation::Download => "download",
     };
     let mut args = vec![verb.into(), "--id".into(), id.into(), "--exact".into()];
-    if op != Operation::Uninstall {
-        args.extend(["--source".into(), source.into()]);
-    }
+    args.extend(["--source".into(), source.into()]);
     if op == Operation::Download {
         args.extend([
             "--download-directory".into(),
             dir.to_str().ok_or("Geçersiz dizin")?.into(),
         ]);
     }
-    if op == Operation::Upgrade {
-        args.push("--include-unknown".into());
+    if op == Operation::Install {
+        args.push("--no-upgrade".into());
     }
-    // Preview only. Do not automatically accept agreements or execute the plan.
+    if op != Operation::Download {
+        args.push("--disable-interactivity".into());
+    }
     Ok(Plan {
+        id: id.into(),
+        source: source.into(),
         name: name.into(),
         args,
     })
@@ -303,12 +308,7 @@ pub(crate) fn run_winget(args: &[&str]) -> Result<ReadResult, String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // Resolve the installed App Installer alias; never search the working directory/PATH.
-        let local = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA bulunamadı")?;
-        let exe = PathBuf::from(local)
-            .join("Microsoft")
-            .join("WindowsApps")
-            .join("winget.exe");
+        let exe = winget_path()?;
         let mut command = std::process::Command::new(exe);
         command.args(args).creation_flags(0x08000000);
         let seconds = if args.starts_with(&["list", "--id"]) { 15 } else { 45 };
@@ -375,4 +375,18 @@ fn query_deadline_and_output() {
     assert!(result.success);
     let error = read_with_timeout(Command::new("sleep").arg("5"), Duration::from_millis(100)).unwrap_err();
     assert!(error.contains("zaman aşımı"));
+}
+
+#[cfg(windows)]
+fn winget_path() -> Result<PathBuf, String> {
+    // Resolve the installed App Installer alias; never search the working directory/PATH.
+    let local = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA bulunamadı")?;
+    let exe = PathBuf::from(local)
+        .join("Microsoft")
+        .join("WindowsApps")
+        .join("winget.exe");
+    if !exe.is_absolute() {
+        return Err("WinGet yolu geçersiz.".into());
+    }
+    Ok(exe)
 }

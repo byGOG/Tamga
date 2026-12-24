@@ -1,8 +1,14 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><title>Tamga UI test</title>
 <div id="app"></div>
 <script>
-let scans=0,firefoxChecks=0;
-window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
+let attempts=[],scans=0,firefoxChecks=0;
+window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=>{
+ if(command==="plan_packages")return args.names.map(name=>({name,id:"Google.Chrome",source:"winget",args:[args.operation]}));
+ if(command==="execute_packages"){
+  attempts.push(args.operation);
+  if(args.operation==="uninstall")return [];
+  return [{name:args.names[0],verified:true,message:"Örnek sonuç",code:0}];
+ }
  if(command==="catalog"){
   const data={...await (await fetch("/fixture.json")).json(),UpdatedAt:"2026-04-17"};
   const ids=data.Applications.filter(a=>a.Id&&(!a.Action||a.Action==="Winget")).map(a=>[a.Id,a.InstallArguments?.includes("msstore")?"Microsoft Store":"WinGet"]);
@@ -13,7 +19,7 @@ window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
  if(command==="scan_system")scans++;
  if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
  if(command==="check_package"){
-  if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:null,source:"winget"};
+  if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:"124",source:"winget"};
   if(args.name==="Mozilla Firefox")firefoxChecks++;
   if(args.name==="Brave"&&scans===1)throw Error("offline");
   return null;
@@ -37,7 +43,7 @@ const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 try {
  for(let n=0;n<100&&(!find(".state.missing")||find(".sync").disabled);n++)await new Promise(resolve=>setTimeout(resolve,50));
  assert(!document.body.innerText.includes("Kontrol et"),"Manual lookup remains");
- assert(find(".state.installed")&&find(".state.unknown"),"Installed or error state missing");
+ assert(find(".state.update")&&find(".state.unknown"),"Installed or error state missing");
  assert(find('.state[data-package="Brave"]').textContent==="BELİRSİZ","Failed query marked absent");
  assert(find(".scan-note").textContent.includes("Kısmi tarama"),"Original scan error lost");
  assert(firefoxChecks===0&&find(".scan-note").textContent.includes("önbellekten"),"Cache not used");
@@ -113,6 +119,35 @@ try {
    }
    backdrop(dialog);
  }
+ const op=find('select[aria-label="Paket işlemi"]');
+ const openPlan=async value=>{
+  op.value=value;
+  find('button[aria-label="Seçilen paketlerin işlem planını göster"]').click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+ };
+ const proceed=()=>find('button[aria-label="Windows onayına geç"]');
+ await openPlan("download");
+ assert(!proceed(),"Download execution exposed");
+ backdrop(find("dialog[open]"));
+ await openPlan("uninstall");
+ assert(proceed()&&attempts.length===0,"Preview executed a command");
+ find('button[aria-label="İşlemden vazgeç"]').click();
+ assert(!attempts.length,"Cancel executed a command");
+ await openPlan("uninstall");
+ proceed().click();
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert(find("dialog[open]").innerText.includes("iptal edildi")&&scans===2,"Native refusal ignored");
+ backdrop(find("dialog[open]"));
+ await openPlan("upgrade");
+ proceed().click();
+ for(let n=0;n<100&&find(".sync").disabled;n++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(scans===3&&find("dialog[open]").innerText.includes("Örnek sonuç"),"Missing update result or rescan");
+ backdrop(find("dialog[open]"));
+ find('input[aria-label="Mozilla Firefox seç"]').click();
+ await openPlan("install");
+ proceed().click();
+ await new Promise(resolve=>setTimeout(resolve,50));
+ assert(scans===4&&attempts.join(",")==="uninstall,upgrade,install","Unexpected dispatch");
  document.body.dataset.result="pass";
 }catch(e){document.body.dataset.failure=String(e);}
 </script></html>

@@ -4,7 +4,7 @@ Mevcut Tamga 1.x PowerShell/WPF sürümü değişmeden çalışır. Bu klasör R
 
 ## Çalıştırma (Windows)
 
-Ön koşullar: Rust stable (MSVC), Visual Studio C++ Build Tools (MSVC ve Windows SDK), WebView2 Runtime, Node.js 22+. WinGet, yalnızca isteğe bağlı sorgular için gerekir. Yönetici olarak açmak gerekmez.
+Ön koşullar: Rust stable (MSVC), Visual Studio C++ Build Tools (MSVC ve Windows SDK), WebView2 Runtime, Node.js 22+. Paket yönetimi için WinGet gerekir. Yönetici olarak açmak gerekmez.
 
 ```powershell
 cd rust-app
@@ -14,13 +14,13 @@ npm run tauri -- dev
 
 Derlemek için `npm run tauri -- build --no-bundle`. NSIS paketini üretmek için `npm run tauri -- build`. Tam Windows derleme doğrulaması CI'da yapılır; önizleme üretim sürümü değildir.
 
-## İlk aşamanın kapsamı
+## v0.3.0 paket işlemleri
 
 - Mevcut kök `catalog.json` doğrudan Rust ikilisine gömülür; şema 1, kategoriler, açıklamalar, paket kimlikleri, ek paketler, site eşlemeleri, renk ve logo anahtarları korunur.
 - 154 kayıt / 21 kategori kaynakta mevcut; arama, filtre, seçim, HTTPS resmi siteleri ve yerel marka logoları. Logolar mevcut logos.json, vendor PNG dosyaları ve iki eski gömülü görselden derlemede hazırlanır; ağ isteği gerekmez. `scripts/legacy-extras.json` önceki Tamga.ps1 içindeki DiskGenius ve YouTube Auto HD + FPS görsellerini korur; `logo-overrides.json` eski vendor eşlemelerinden taşındı.
 - Kurulum/güncelleme/kaldırma/indirme için katalogdan doğrulanan argüman planı. WinGet ve msstore ayrımı, Notepad++ kimliği, ek paketler ve tam kimlik eşleşmesi.
-- WinGet açılışta ve F5 ile taranır; tam paket kimliği eşleşmesi, kurulu/güncelleme durumu, güncelleme merkezi, paket ayrıntıları ve kaynak bilgisi gösterilir. Eksik veya tanınmayan çıktı belirsiz bırakılır. Kaynak anlaşmaları otomatik kabul edilmez. Start Menu kısayolu bulunduğunda kurulu uygulama açılabilir; kaldırma/güncelleme sadece önizlemedir. Güvenlik merkezi UAC ve pozitif yeniden başlatma sinyallerini gösterir; Defender ve UAC sayfaları Windows üzerinden açılır. Defender koruma durumu ölçülmez.
-- **Paket değişiklikleri ve PowerShell betikleri çalıştırılmaz.** Önizleme komutları Rust'ta planlanır, UI'ya sadece gösterim için gönderilir; komut/shell yürütme IPC'si yoktur. Uygulama verisi katalogdan gelir; frontend serbest EXE, URL, kaynak, argüman veya dosya yolu gönderemez.
+- WinGet açılışta ve F5 ile taranır; tam paket kimliği eşleşmesi, kurulu/güncelleme durumu, güncelleme merkezi, paket ayrıntıları ve kaynak bilgisi gösterilir. Eksik veya tanınmayan çıktı belirsiz bırakılır. Kaynak anlaşmaları otomatik kabul edilmez. Start Menu kısayolu bulunduğunda kurulu uygulama açılabilir; paketler yalnızca açık onayla değiştirilir. Güvenlik merkezi UAC ve pozitif yeniden başlatma sinyallerini gösterir; Defender ve UAC sayfaları Windows üzerinden açılır. Defender koruma durumu ölçülmez.
+- **Kurulum, güncelleme ve kaldırma gerçek değişiklik yapar.** İndirme yalnızca önizlenir. Katalog betikleri çalıştırılmaz. Uygulama verisi katalogdan gelir; frontend serbest EXE, URL, kaynak, argüman veya dosya yolu gönderemez.
 - Önizleme, kurulu sürümün otomatik güncelleme/başlatıcı akışlarına bağlanmaz. Aynı repo içindeki eski dosyalara dokunulmamıştır.
 
 ## Test
@@ -41,3 +41,9 @@ Güncelleme Merkezi, WinGet'in sürüm bilgisi olan güncellemelerini ve kurulu 
 Arama tüm kategorilerde çalışır ve Türkçe karakterlerin ASCII karşılıklarını da kabul eder. Liste veya kart tercihi cihazda saklanır. Durum filtreleri geçerli arama ve kategoriye uygulanır. Açılışta ve F5 ile toplu tarama yapılır. Eksik sonuçlarda eşleşmeyen WinGet paketleri arka planda ikişer ikişer sorgulanır. Sorgu hataları belirsiz kalır. Panel dışına tıklamak veya Esc tuşuna basmak ayrıntıları ve açılır pencereleri kapatır. "Kurulu değil" sonucu o kaynakta eşleşme bulunmadığını belirtir. Elle taşınmış veya farklı kaynaklardan edinilmiş kopyalar algılanmayabilir. F5 veya yenile düğmesi önbelleği atlar. Her açılışta toplu WinGet sorgusu yapılır. Eksik listelerde başarılı tekil sonuçlar (eşleşme bulunmaması dahil) en fazla 5 dakika yerel olarak yeniden kullanılır. Hatalar kaydedilmez. Yeni toplu eşleşmeler önceliklidir. Katalog veya WinGet sürümü değişirse kayıtlar geçersiz olur.
 
 Tarayıcı testi, derlenmiş ön yüzü örnek WinGet yanıtlarıyla çalıştırır. Gerçek paket işlemi başlatmaz.
+
+### İşlem akışı
+
+Tarama bitince uygulamaları seçin, işlemi seçin ve İşlem planı düğmesini açın. Uygun olmayan seçimler atlanır. Ek paketler dahil listeyi inceleyin. Windows onayında varsayılan yanıt Hayır'dır. Son onaydan önce WinGet paketlerde değişiklik yapmaz.
+
+Kuyruk seri ilerler. Tamga kaynak veya paket sözleşmelerini kendiliğinden kabul etmez. Anlaşma gereken paketler başarısız olabilir. WinGet veya yükleyici yönetici izni isteyebilir. Kalanları durdur düğmesi çalışan paketin bitmesini bekler. Pencereyi gizlemek kuyruğu durdurmaz. İlk hata ya da doğrulanamayan sonuç kalan işlemleri durdurur. Önceki değişiklikler geri alınmaz. Sonuçlar F5 önbelleğini atlayan yeni bir taramayla güncellenir.

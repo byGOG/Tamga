@@ -357,3 +357,10 @@ kbd,.section-heading button { background:#212c3b; border:1px solid #354358; font
  @keyframes sheetIn { from { opacity:0; transform:translateX(24px); } }
  .drawer[open] { animation:sheetIn .18s ease-out; }
 }
+.queue-list { max-height:32vh; overflow:auto; margin-block:14px; }
+.queue-list .plan-item { margin:0; padding:12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.queue-list summary { cursor:pointer; font-weight:600; }
+.queue-list pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.scan-bar button.notice { color:#89d4ff; cursor:pointer; min-height:0; }
+.popup progress { width:100%; accent-color:#66caff; }
+.popup .status-copy { overflow-wrap:anywhere; min-width:0; }

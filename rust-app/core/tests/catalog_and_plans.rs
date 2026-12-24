@@ -36,7 +36,7 @@ fn exact_and_store_source_and_dependency() {
             "Google.Chrome",
             "--exact",
             "--source",
-            "winget"
+            "winget", "--no-upgrade", "--disable-interactivity"
         ]
     );
     assert_eq!(
@@ -47,7 +47,7 @@ fn exact_and_store_source_and_dependency() {
             "9NKSQGP7F2NH",
             "--exact",
             "--source",
-            "msstore"
+            "msstore", "--no-upgrade", "--disable-interactivity"
         ]
     );
     assert_eq!(result[3].args[2], "PeterPawlowski.foobar2000.EncoderPack");
@@ -67,9 +67,9 @@ fn operation_arguments_are_separate() {
     );
     assert_eq!(
         c.plan(&names, Operation::Uninstall, dir).unwrap()[0].args,
-        ["uninstall", "--id", "7zip.7zip", "--exact"]
+        ["uninstall", "--id", "7zip.7zip", "--exact", "--source", "winget", "--disable-interactivity"]
     );
-    assert!(c.plan(&names, Operation::Upgrade, dir).unwrap()[0]
+    assert!(!c.plan(&names, Operation::Upgrade, dir).unwrap()[0]
         .args
         .contains(&"--include-unknown".into()));
 }
