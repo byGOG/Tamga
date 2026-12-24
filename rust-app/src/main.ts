@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import "./style.css";
 import { logoPaths } from "./generated/logo-paths";
 import { glyph, type IconName } from "./icons";
-import { installedVersionKnown, updateKind, searchMatch } from "./package-status";
+import { cachedResult, updateSummary, type CachedLookup, installedVersionKnown, updateKind, searchMatch } from "./package-status";
 
 type Entry = { Name:string; Description:string; Category:string; Initial:string; Color:string; Id?:string|null; Action?:string|null; Url?:string|null; InstallArguments:string[]; AdditionalPackages:{Name:string;Id:string}[] };
 type Catalog = { SchemaVersion:number; UpdatedAt:string; Categories:{Name:string; Display:string}[]; Applications:Entry[]; OfficialWebsites:Record<string,string> };
@@ -28,9 +28,41 @@ const absent=new Set<string>();
 let refreshDetail:(()=>void)|null=null;
 let layout=localStorage.getItem("tamga.layout")==="grid"?"grid":"list";
 let filter="all";
-async function resolveMissingEntries(snapshot:Inventory){
- if(!catalog||snapshot.complete||!snapshot.winget_version)return;
- const queue=catalog.Applications.filter(a=>isPackage(a)&&!record(a));
+const cacheKey="tamga.lookup.v2";
+let reused=0;
+function unresolvedCount(){return catalog?.Applications.filter(a=>state(a)==="unknown").length??0;}
+function lookupCache(key:string,force:boolean):Record<string,unknown>{
+ try {
+  const raw=force?null:localStorage.getItem(cacheKey);
+  localStorage.removeItem(cacheKey);
+  if(raw){
+   const data=JSON.parse(raw);
+   if(data?.key===key&&data.entries&&typeof data.entries==="object")return data.entries;
+  }
+ }catch{ /* Storage is optional. */ }
+ return {};
+}
+async function resolveMissingEntries(snapshot:Inventory,force:boolean){
+ if(!catalog)return;
+ const key=JSON.stringify([catalog.SchemaVersion,catalog.UpdatedAt,snapshot.winget_version,
+  catalog.Applications.filter(isPackage).map(a=>[a.Id,source(a)])]);
+ const previous=lookupCache(key,force);
+ if(snapshot.complete||!snapshot.winget_version)return;
+ const results:Record<string,CachedLookup>={};
+ const queue:Entry[]=[];
+ function accept(a:Entry,entry:CachedLookup){
+  results[a.Name]=entry;
+  const p=entry.value;
+  if(!p)absent.add(a.Name);
+  else if(!record(a)){packageMap.set(p.id.toLowerCase(),p);snapshot.packages.push(p);}
+ }
+ for(const a of catalog.Applications){
+  if(!isPackage(a)||record(a))continue;
+  const hit=cachedResult(previous[a.Name],a.Id!,Date.now());
+  if(hit){accept(a,hit);reused++;}
+  else queue.push(a);
+ }
+ if(reused)render();
  const count=queue.length;
  const started=performance.now();
  let done=0;
@@ -38,24 +70,19 @@ async function resolveMissingEntries(snapshot:Inventory){
   while(queue.length&&performance.now()-started<90000){
    const a=queue.shift()!;
    try {
-    const p=await invoke<Package|null>("check_package",{name:a.Name});
-    if(p===null)absent.add(a.Name);
-    else if(!record(a)){
-     packageMap.set(p.id.toLowerCase(),p);
-     snapshot.packages.push(p);
-    }
-   } catch { /* An unavailable source cannot establish absence. */ }
-   scanNote.textContent="Kurulum durumu taranıyor · "+(++done)+" / "+count;
+    const value=await invoke<Package|null>("check_package",{name:a.Name});
+    const now=Date.now();
+    const entry=cachedResult({time:now,value},a.Id!,now);
+    if(entry)accept(a,entry);
+   }catch{ /* Retry failures on the next scan. */ }
+   scanNote.textContent="Paketler doğrulanıyor · "+(++done)+" / "+count;
    if(drawer.open)refreshDetail?.();
    const mark=grid.querySelector<HTMLElement>('[data-package="'+CSS.escape(a.Name)+'"]');
    if(mark&&state(a)!=="unknown")mark.replaceWith(badge(a));
   }
  }
  await Promise.all([worker(),worker()]);
- const unresolved=catalog.Applications.filter(a=>state(a)==="unknown").length;
- if(count&&unresolved){
-  snapshot.error=[snapshot.error,unresolved+" uygulamanın durumu doğrulanamadı."].filter(Boolean).join(" ");
- }
+ try{localStorage.setItem(cacheKey,JSON.stringify({key,entries:results}));}catch{ /* Continue without cache. */ }
 }
 const isPackage=(a:Entry)=>Boolean(a.Id)&&(!a.Action||a.Action==="Winget");
 const record=(a:Entry)=>a.Id?packageMap.get(a.Id.toLowerCase()):undefined;
@@ -65,7 +92,7 @@ const state=(a:Entry):State=>{
 };
 const updateCounts=()=>({confirmed:inventory?.packages.filter(p=>updateKind(p)==="update").length??0,review:inventory?.packages.filter(p=>updateKind(p)==="review").length??0});
 const versionLabel=(value:string|null|undefined)=>installedVersionKnown(value)?value!:"Bilinmiyor";
-const updateText=()=>{const n=updateCounts();return n.confirmed+" güncelleme"+(n.review?" · "+n.review+" kontrol":"");};
+const updateText=()=>{const n=updateCounts();return updateSummary(n.confirmed,n.review);};
 const source=(a:Entry)=>a.InstallArguments?.includes("msstore")?"Microsoft Store":"WinGet";
 const website=(a:Entry)=>!!(a.Url||catalog?.OfficialWebsites[a.Name]);
 
@@ -167,7 +194,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.1.0","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.2.0","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
   diagnostics("Önizleme modu: paket kurma, kaldırma ve güncelleme işlemleri yürütülmez."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -188,13 +215,15 @@ function renderTools(){
  sideButton("WinGet",scanning?"Taranıyor…":inventory?.winget_version?"AKTİF · "+inventory.winget_version:inventory?"Doğrulanamadı":"Kontrol ediliyor",inventory?.winget_version?"✓":"↻",showWinget,inventory?.winget_version?"green":""));
 }
 function showWinget(){
+ const resolved=!!inventory?.winget_version&&!unresolvedCount();
+ const diagnostic=inventory?.error??(inventory?.complete?"Paket listesi doğrulandı.":"WinGet taraması bekleniyor.");
  const n=updateCounts();
- const verified=catalog?.Applications.filter(a=>record(a)).length??0;
+ const verified=catalog?.Applications.filter(a=>isPackage(a)&&record(a)).length??0;
  systemPopup("WinGet durumu",
   panelHero("✓",inventory?.winget_version?"WinGet etkin":scanning?"WinGet taranıyor":"WinGet doğrulanamadı",inventory?.winget_version??"Windows paket yöneticisi",inventory?.winget_version?"teal":"blue"),
   metrics(metric("Kurulu (doğrulanan)",inventory?String(verified):"—","Tamga kataloğu"),metric("Güncelleme",inventory?String(n.confirmed):"—","Bilinen kurulu sürüm"),metric("Sürüm kontrolü",inventory?String(n.review):"—","Kurulu sürüm bilinmiyor")),
-  statusList(statusLine("Paket taraması",lastScan?"Son tarama: "+lastScan:"Henüz tamamlanmadı",scanning?"Taranıyor":inventory?.complete?"Tamamlandı":inventory?"Kısmi":"Bekliyor",inventory?.complete?"green":inventory?"amber":"neutral")),
-  diagnostics(inventory?.error??(inventory?.complete?"Paket listesi doğrulandı.":"WinGet taraması bekleniyor.")),
+  statusList(statusLine("Katalog taraması",lastScan?"Son tarama: "+lastScan:"Henüz tamamlanmadı",scanning?"Taranıyor":resolved?"Tamamlandı":inventory?"Kısmi":"Bekliyor",resolved?"green":inventory?"amber":"neutral")),
+  diagnostics(resolved&&inventory?.error?"Toplu WinGet listesi eksikti. Katalog durumları tekil sorgularla tamamlandı.":diagnostic),
   panelActions(button("Yeniden tara","WinGet paketlerini yeniden tara",refreshFromPopup,"primary"),button("WinGet yardım / kurulum ↗","Microsoft WinGet yardım sayfası",()=>openTool("winget"))));
 }
 function logo(a:Entry){
@@ -225,7 +254,7 @@ function filteredEntries(){
 }
 function matchesFilter(a:Entry,key:string){
  if(key==="all")return true;
- if(key==="installed")return !!record(a);
+ if(key==="installed")return isPackage(a)&&!!record(a);
  if(key==="selected")return selected.has(a.Name);
  return state(a)===key;
 }
@@ -239,7 +268,7 @@ function renderControls(){
  viewBar.hidden=updatesView;
  grid.classList.toggle("gallery",!updatesView&&layout==="grid");
  filters.replaceChildren();
- for(const [key,title] of [["all","Tümü"],["installed","Kurulu"],["missing","Kurulu değil"],["unknown",scanning?"Taranıyor":"Belirsiz"],["selected","Seçili"]]){
+ for(const [key,title] of [["all","Tümü"],["installed","Kurulu"],["missing","Kurulu değil"],["unknown",scanning?"Taranıyor":"Belirsiz"],["web","Web"],["script","Betik"],["selected","Seçili"]]){
   const count=rows.filter(a=>matchesFilter(a,key)).length;
   const b=button(title,title,()=>{filter=key;render();grid.scrollTop=0;});
   b.append(el("small",String(count)));b.setAttribute("aria-pressed",String(filter===key));filters.append(b);
@@ -257,9 +286,9 @@ function renderNav(){
 function setSelection(){total.textContent=selected.size?selected.size+" uygulama seçildi":"Henüz uygulama seçilmedi";clear.disabled=preview.disabled=!selected.size;}
 function renderStats(){
  if(!catalog)return;
- const installed=catalog.Applications.filter(a=>record(a)).length;
+ const installed=catalog.Applications.filter(a=>isPackage(a)&&record(a)).length;
  catalogStat.textContent=catalog.Applications.length+" uygulama · "+catalog.Categories.length+" kategori";
- installedStat.textContent=scanning?"Sistem taranıyor…":inventory?installed+" kurulu"+(!inventory.complete?" (doğrulanan)":""):"Tarama bekleniyor";
+ installedStat.textContent=scanning?"Sistem taranıyor…":inventory?installed+" kurulu"+(unresolvedCount()?" (doğrulanan)":""):"Tarama bekleniyor";
  updateStat.textContent=inventory?updateText():"Güncellemeler —";
  renderTools();
 }
@@ -316,10 +345,23 @@ function render(){
  if(!renderedRows)grid.append(el("p",updatesView?(scanning?"Güncellemeler taranıyor…":"Bu görünümde paket bulunamadı."):"Eşleşen uygulama bulunamadı.","empty-state"));
  all.disabled=!vis.some(isPackage);setSelection();
 }
-async function scan(){
- if(scanning)return;absent.clear();scanning=true;scanNote.textContent="WinGet ile kurulu paketler ve güncellemeler taranıyor…";render();
- try{inventory=await invoke<Inventory>("scan_system");packageMap=new Map(inventory.packages.map(p=>[p.id.toLowerCase(),p]));render();await resolveMissingEntries(inventory);lastScan=new Date().toLocaleTimeString("tr-TR");scanNote.textContent=inventory.error??"Sistem tarandı · "+lastScan;scanNote.title=scanNote.textContent;}
- catch(e){inventory=null;packageMap.clear();showError(e);}
+async function scan(force=true){
+ if(scanning)return;
+ scanning=true;absent.clear();reused=0;lastScan=null;
+ if(force){try{localStorage.removeItem(cacheKey);}catch{}}
+ scanNote.textContent="WinGet ile kurulu paketler ve güncellemeler taranıyor…";render();
+ try{
+  inventory=await invoke<Inventory>("scan_system");
+  packageMap=new Map(inventory.packages.map(p=>[p.id.toLowerCase(),p]));
+  render();
+  await resolveMissingEntries(inventory,force);
+  lastScan=new Date().toLocaleTimeString("tr-TR");
+  const remaining=unresolvedCount();
+  const note=!inventory.winget_version?inventory.error||"WinGet bulunamadı":
+   remaining?"Kısmi tarama · "+remaining+" paket doğrulanamadı":"Katalog tarandı · "+lastScan;
+  scanNote.textContent=note+(reused?" · "+reused+" sonuç önbellekten":"");
+  scanNote.title=remaining&&inventory.error?inventory.error:scanNote.textContent;
+ }catch(e){inventory=null;packageMap.clear();showError(e);}
  finally{scanning=false;render();if(drawer.open)refreshDetail?.();}
 }
 function metadata(text:string){
@@ -394,4 +436,4 @@ async function showPlan(names:string[],operation:Operation){
 }
 search.oninput=()=>{filter="all";render();grid.scrollTop=0;};
 document.addEventListener("keydown",e=>{if(e.key==="F5"){e.preventDefault();void scan();}else if(e.key==="F1"){e.preventDefault();showHelp();}else if(e.ctrlKey&&e.key.toLowerCase()==="f"){e.preventDefault();search.focus();}});
-invoke<Catalog>("catalog").then(data=>{catalog=data;category="";renderNav();render();void scan();}).catch(showError);
+invoke<Catalog>("catalog").then(data=>{catalog=data;category="";renderNav();render();void scan(false);}).catch(showError);

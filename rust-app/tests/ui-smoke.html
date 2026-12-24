@@ -1,12 +1,21 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><title>Tamga UI test</title>
 <div id="app"></div>
 <script>
+let scans=0,firefoxChecks=0;
 window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
- if(command==="catalog")return {...await (await fetch("/fixture.json")).json(),UpdatedAt:"2026-04-17"};
+ if(command==="catalog"){
+  const data={...await (await fetch("/fixture.json")).json(),UpdatedAt:"2026-04-17"};
+  const ids=data.Applications.filter(a=>a.Id&&(!a.Action||a.Action==="Winget")).map(a=>[a.Id,a.InstallArguments?.includes("msstore")?"Microsoft Store":"WinGet"]);
+  const key=JSON.stringify([data.SchemaVersion,data.UpdatedAt,"v1",ids]);
+  localStorage.setItem("tamga.lookup.v2",JSON.stringify({key,entries:{"Mozilla Firefox":{time:Date.now(),value:null}}}));
+  return data;
+ }
+ if(command==="scan_system")scans++;
  if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
  if(command==="check_package"){
   if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:null};
-  if(args.name==="Brave")throw Error("offline");
+  if(args.name==="Mozilla Firefox")firefoxChecks++;
+  if(args.name==="Brave"&&scans===1)throw Error("offline");
   return null;
  }
  if(command==="package_details")return {success:true,stdout:"Version: 99.5\nPublisher: Mozilla\nInstaller Type: exe"};
@@ -31,6 +40,16 @@ try {
  assert(find(".state.installed")&&find(".state.unknown"),"Installed or error state missing");
  assert(find('.state[data-package="Brave"]').textContent==="BELİRSİZ","Failed query marked absent");
  assert(find(".scan-note").textContent.includes("Kısmi tarama"),"Original scan error lost");
+ assert(firefoxChecks===0&&find(".scan-note").textContent.includes("önbellekten"),"Cache not used");
+ for(const [name,count] of [["Web",48],["Betik",10]]){
+  find('.filter-strip button[aria-label="'+name+'"]').click();
+  assert(document.querySelectorAll(".app-card").length===count,"Wrong "+name+" count");
+ }
+ find('.filter-strip button[aria-label="Tümü"]').click();
+ document.dispatchEvent(new KeyboardEvent("keydown",{key:"F5"}));
+ for(let n=0;n<100&&find(".sync").disabled;n++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(scans===2&&firefoxChecks===1,"F5 must bypass cache");
+ assert(!find(".state.unknown")&&find(".scan-note").textContent.includes("Katalog tarandı"),"Unnecessary warning after recovery");
  const tools=find(".side-tools");
  const y=tools.getBoundingClientRect().top;
  find("nav").scrollTop=500;
