@@ -27,7 +27,7 @@ fn confirm(window: &tauri::WebviewWindow, plans: &[Plan], op: Operation) -> bool
         Operation::Install => "Kurulum",
         Operation::Upgrade => "Güncelleme",
         Operation::Uninstall => "Kaldırma",
-        Operation::Download => return false,
+        Operation::Download => "Önbelleğe indir · Kurulum yapılmayacak",
     };
     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
     let title = wide("Tamga · WinGet onayı");
@@ -59,6 +59,7 @@ pub async fn execute_packages(
     names: Vec<String>,
     operation: Operation,
     progress: tauri::ipc::Channel<usize>,
+    output: tauri::ipc::Channel<String>,
 ) -> Result<Vec<Outcome>, String> {
     STATE.compare_exchange(IDLE, ACTIVE, SeqCst, SeqCst)
         .map_err(|_| "Başka bir paket işlemi devam ediyor.".to_string())?;
@@ -66,6 +67,7 @@ pub async fn execute_packages(
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
         execute(&names, operation, |plans| confirm(&window, plans, operation),
-            |index| STATE.load(SeqCst) == ACTIVE && progress.send(index).is_ok())
+            |index| STATE.load(SeqCst) == ACTIVE && progress.send(index).is_ok(),
+            |chunk| { let _ = output.send(chunk); })
     }).await.map_err(|e| e.to_string())?
 }

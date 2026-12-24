@@ -58,13 +58,11 @@ fn operation_arguments_are_separate() {
     let c = Catalog::bundled().unwrap();
     let dir = Path::new("cache folder");
     let names = ["7-Zip".into()];
-    assert_eq!(
-        c.plan(&names, Operation::Download, dir).unwrap()[0]
-            .args
-            .last()
-            .unwrap(),
-        "cache folder"
-    );
+    let download = c.plan(&names, Operation::Download, dir).unwrap();
+    let args = &download[0].args;
+    assert_eq!(&args[..7], ["download", "--id", "7zip.7zip", "--exact", "--source", "winget", "--download-directory"]);
+    assert_eq!(Path::new(&args[7]), dir.join("7zip.7zip"));
+    assert_eq!(args[8], "--disable-interactivity");
     assert_eq!(
         c.plan(&names, Operation::Uninstall, dir).unwrap()[0].args,
         ["uninstall", "--id", "7zip.7zip", "--exact", "--source", "winget", "--disable-interactivity"]

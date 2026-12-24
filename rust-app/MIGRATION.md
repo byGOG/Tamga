@@ -11,9 +11,9 @@ Referans: main @ 32d7367503dd784c1644f933210bd4fcd288d8a8, Tamga.ps1 (5.004 sat�
 | Start/Complete-SystemScan, ConvertFrom-WingetUpgradeOutput | Açılış/F5 taraması, EN/TR tablo ayrıştırma, eksik sonuçlarda iki eşzamanlı tam kimlik sorgusu, belirsiz durum, 5 dakikalık tekil sorgu önbelleği, F5 ile zorunlu yenileme | WinGet API veya daha kapsamlı yerel dil/Unicode testleri |
 | Invoke-WingetSearchInTerminal, Show-AppDetail, Get-AppDetail* | Ayrıntı panelinde WinGet sürümü, teknik bilgiler ve ham çıktı. Hakkında bölümünde yalnızca uygulama ve kategori sayıları katalog özeti olarak gösterilir | Harici paket araması ve daha kapsamlı metadata yerelleştirmesi |
 | Start-NextInstall, Get-PackageOperationArguments, Initialize-MicrosoftStoreSource, Add-RequiredPackageDependencies | v0.3.0 katalog kaynaklı paket işlemleri, Windows onayı, ek paket listesi | kaynak anlaşmaları, Store retry, ek paket sürümü/skip doğrulaması, WebView2 bağımlılığı, etkileşimli fallback |
-| Start-InstallQueueExecution, Complete-InstallQueue, Test-PackageOperationApplied | Seri kuyruk, kalanları durdurma, durum doğrulama, ilerleme, hata ve çıkış kodu | Discord pencere watcher değerlendirmesi |
+| Start-InstallQueueExecution, Complete-InstallQueue, Test-PackageOperationApplied | Canlı WinGet komutu ve çıktı paneli, seri kuyruk, kalanları durdurma, durum doğrulama, ilerleme, hata ve çıkış kodu | Discord pencere watcher değerlendirmesi |
 | Request-AppUninstall | Açık kaldırma onayı, tam kimlik, sonuç ve tarama | Sandbox doğrulaması |
-| Save-TamgaOfflineReceipt, paket indirme | Tamga packages dizini için plan | İndirme kuyruğu, dosya/doğrulama/receipt, offline kurulum |
+| Save-TamgaOfflineReceipt, paket indirme | v0.3.1 onaylı WinGet indirme kuyruğu, paket başına klasör ve boş dosya kontrolü | Makbuz, ek doğrulama ve çevrimdışı kurulum |
 | Set-UpdateCenterPackages, Start-NextUpdate | Güncelleme merkezi, sürümler, katalog içi güncelleme ve katalog dışı salt okunur kayıtlar | Katalog dışı seçim ve seri yürütme |
 | Start-SecurityScan, Test-TamgaPendingReboot | UAC okuma, pozitif yeniden başlatma sinyali, WinGet durumu, Windows Güvenliği/UAC kısayolları | Defender koruma sorgusu, kaynak bütünlüğü, daha kesin reboot ve Sandbox denetimi |
 | Resolve-TamgaLaunchTarget, Start-TamgaInstalledApp | Başlat menüsünde eşleşen uygulama kısayolunu açma | Registry/AppUserModelID kapsamı ve özel alias çözümleme |
@@ -27,7 +27,7 @@ Referans: main @ 32d7367503dd784c1644f933210bd4fcd288d8a8, Tamga.ps1 (5.004 sat�
 
 - Komut tipi, kimlik ve kaynak Rust tarafında seçilir. Ham shell, `cmd /C`, PowerShell `iex`, rastgele parametre ve yükseltilmiş sürekli süreç kullanılmaz.
 - v0.3.0 sürümünde kurulum, yükseltme ve kaldırma için Windows onayı gerekir. Salt okunur komutlar için de anlaşmalar otomatik kabul edilmez.
-- İndirme yalnızca planlanır. Paket testleri örnek WinGet yanıtlarıyla çalışır.
+- Önbelleğe indirme de açık Windows onayı gerektirir. Paket testleri örnek WinGet yanıtlarıyla çalışır.
 - Yeni binary ve katalog dağıtımından önce Windows 10/11 testleri, dependency lock dosyaları, imzalı sürüm ve geri dönüş planı. Eski bootstrapper ve main korunur; özellik matrisi tamamlanana kadar merge/release önerilmez.
 
 ## Test durumu

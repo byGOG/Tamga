@@ -124,13 +124,23 @@ const viewBar=el("div","","view-bar");viewBar.append(filters,sort,modes);
 const scanBar=el("div","","scan-bar");
 const scanNote=el("p","WinGet taraması bekleniyor…","scan-note");scanNote.setAttribute("role","status");
 const grid=el("section","","cards");grid.setAttribute("aria-label","Uygulama listesi");
-const actions=el("footer","","actions");const total=el("span","Henüz uygulama seçilmedi","count");const opSelect=el("select");opSelect.setAttribute("aria-label","Paket işlemi");
-for(const [value,label] of [["install","Kurulum"],["upgrade","Güncelleme"],["uninstall","Kaldırma"],["download","Önbelleğe indir"]]){const o=el("option",label);o.value=value;opSelect.append(o);}
-const clear=button("Temizle","Seçimi temizle",()=>{selected.clear();render();});
-const all=button("Görünenleri seç","Görünen uygun paketleri seç",()=>{for(const a of visibleEntries())if(isPackage(a))selected.add(a.Name);render();});
-const cache=button("Önbellek","Yerel paket önbelleğini aç",()=>openTool("cache"));
-const preview=button("İşlem planı →","Seçilen paketlerin işlem planını göster",()=>showPlan([...selected],opSelect.value as Operation),"primary");
-actions.append(total,opSelect,clear,all,cache,preview);
+const actions=el("footer","","actions");
+const total=el("span","","count");
+const clear=button("","Seçimi temizle",()=>{selected.clear();render();},"quiet");
+clear.append(glyph("close"));
+const all=button("Görünenleri seç","Görünen uygun paketleri seç",()=>{
+ for(const a of visibleEntries())if(isPackage(a)&&(!updatesView||eligible(a,"upgrade")))selected.add(a.Name);
+ render();
+},"quiet");
+const cache=button("","Önbellek klasörünü aç",()=>openTool("cache"),"folder");
+cache.append(glyph("folder"));
+const download=button("Önbelleğe indir","Önbelleğe indir",()=>showPlan([...selected],"download"),"download");
+download.prepend(glyph("download"));
+const install=button("Kur","Seçilenleri kur",()=>showPlan([...selected],"install"),"primary");
+install.prepend(glyph("install"));
+const upgrade=button("Seçilenleri güncelle","Seçilenleri güncelle",()=>showPlan([...selected],"upgrade"),"primary");
+upgrade.prepend(glyph("refresh"));
+actions.append(total,clear,all,cache,download,install);
 scanBar.append(scanNote,notice);
 workspace.append(top,sectionHeading,viewBar,grid,actions,scanBar);
 const popup=el("dialog","","popup");const popupTitle=el("h2");const popupBody=el("div","","popup-body");popupTitle.id="popup-title";popup.setAttribute("aria-labelledby","popup-title");
@@ -181,7 +191,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.3.0","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.3.1","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
   diagnostics("Kurulum, kaldırma ve güncelleme yalnızca Windows onayıyla başlar."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -194,7 +204,7 @@ function sideButton(label:string,detail:string,icon:string,fn:()=>void,cls=""){
 }
 function renderTools(){
  sideTools.replaceChildren(
- sideButton("Güncelleme Merkezi",inventory?updateText():"Tarama bekleniyor","↻",()=>{updatesView=true;opSelect.value="upgrade";search.value="";updateFilter="all";renderNav();render();grid.scrollTop=0;},"gold"),
+ sideButton("Güncelleme Merkezi",inventory?updateText():"Tarama bekleniyor","↻",()=>{updatesView=true;search.value="";updateFilter="all";renderNav();render();grid.scrollTop=0;},"gold"),
  sideButton("Güvenlik Merkezi","Sistem durumunu incele","◇",showSecurity,"green"),
  sideButton("Microsoft Defender","Windows Güvenliği'ni aç","◈",()=>openTool("defender")),
  sideButton("UAC Ayarları","Windows ayarlarını aç","◉",()=>openTool("uac")),
@@ -266,11 +276,19 @@ function renderControls(){
 function renderNav(){
  nav.replaceChildren();if(!catalog)return;
  for(const item of [{Name:"",Display:"Tüm uygulamalar"},...catalog.Categories]){
-  const b=button("",item.Display,()=>{category=item.Name;search.value="";filter="all";updatesView=false;opSelect.value="install";renderNav();render();grid.scrollTop=0;},!updatesView&&item.Name===category?"active":"");
+  const b=button("",item.Display,()=>{category=item.Name;search.value="";filter="all";updatesView=false;renderNav();render();grid.scrollTop=0;},!updatesView&&item.Name===category?"active":"");
   b.setAttribute("aria-pressed",String(!updatesView&&item.Name===category));b.append(el("span",item.Display),el("small",String(catalog.Applications.filter(a=>!item.Name||a.Category===item.Name).length),"nav-count"));nav.append(b);
  }
 }
-function setSelection(){total.textContent=selected.size?selected.size+" uygulama seçildi":"Henüz uygulama seçilmedi";clear.disabled=preview.disabled=!selected.size;}
+function setSelection(){
+ const chosen=catalog?.Applications.filter(a=>selected.has(a.Name))??[];
+ total.replaceChildren(el("strong",String(chosen.length)),el("span",chosen.length?"seçili":"Uygulama seç"));
+ clear.disabled=!chosen.length;
+ download.disabled=!chosen.length||running;
+ install.disabled=scanning||running||!chosen.some(a=>eligible(a,"install"));
+ upgrade.disabled=scanning||running||!chosen.some(a=>eligible(a,"upgrade"));
+ install.hidden=download.hidden=cache.hidden=updatesView;
+}
 function renderStats(){
  if(!catalog)return;
  const installed=catalog.Applications.filter(a=>isPackage(a)&&record(a)).length;
@@ -288,6 +306,7 @@ function updateDashboard(){
  for(const [value,label,num] of [["all","Tümü",n.confirmed+n.review],["update","Güncelleme",n.confirmed],["review","Sürümü belirsiz",n.review]] as const){
   const b=button(label+" · "+num,label,()=>{updateFilter=value;render();},updateFilter===value?"active":"");b.setAttribute("aria-pressed",String(updateFilter===value));filters.append(b);
  }
+ filters.append(upgrade);
  dash.append(title,metrics(metric("Güncelleme",inventory?String(n.confirmed):"—","Bilinen kurulu sürüm","accent"),metric("Kontrol gerekli",inventory?String(n.review):"—","Kurulu sürüm bilinmiyor","caution")),filters);
  return dash;
 }
@@ -414,9 +433,9 @@ async function showDetail(a:Entry){
    const raw=el("details");raw.append(el("summary","WinGet ham çıktısı"),el("pre",result.stdout));meta.append(raw);
  }catch(e){if(seq===detailSequence&&drawer.open)metaStatus.textContent=String(e);}
 }
-const verbs:Record<Operation,string>={install:"Kur",upgrade:"Güncelle",uninstall:"Kaldır",download:"İndirme önizlemesi"};
+const verbs:Record<Operation,string>={install:"Kur",upgrade:"Güncelle",uninstall:"Kaldır",download:"Önbelleğe indir"};
 type Outcome={name:string;verified:boolean;message:string;code:number|null};
-const queueDialog=el("dialog","","popup system-dialog");
+const queueDialog=el("dialog","","popup system-dialog terminal-window");
 const queueTitle=el("h2","İşlem kuyruğu");
 const queueHead=el("div","","popup-head"),queueBody=el("div","","popup-body");
 queueTitle.id="queue-title";queueDialog.setAttribute("aria-labelledby","queue-title");
@@ -436,7 +455,11 @@ for(const dialog of [popup,drawer,queueDialog]){
  });
 }
 let running=false;
-function showQueue(){if(!queueDialog.open)queueDialog.showModal();}
+function showQueue(){
+ if(!queueDialog.open)queueDialog.showModal();
+ const output=queueBody.querySelector("pre");
+ if(output)output.scrollTop=output.scrollHeight;
+}
 function eligible(a:Entry,op:Operation){
  if(!isPackage(a))return false;
  if(op==="install")return state(a)==="missing";
@@ -459,7 +482,7 @@ async function showPlan(names:string[],operation:Operation){
   const plans=await invoke<Plan[]>("plan_packages",{names:targets,operation});
   if(!popup.open||!pending.isConnected)return;
   const skipped=names.length-targets.length;
-  const warning=operation==="download"?"İndirme yalnızca önizlenebilir.":operation==="uninstall"?"Uygulama verileri silinebilir. Windows onayından sonra kaldırma başlayacak.":"Windows onayından sonra paketler sırayla işlenecek. Yönetici izni istenebilir.";
+  const warning=operation==="download"?"Yükleyiciler Tamga önbelleğine kaydedilecek. Kurulum yapılmayacak.":operation==="uninstall"?"Uygulama verileri silinebilir. Windows onayından sonra kaldırma başlayacak.":"Windows onayından sonra paketler sırayla işlenecek. Yönetici izni istenebilir.";
   const list=el("div","","queue-list");
   popupTitle.textContent=verbs[operation]+" · "+plans.length+" paket";
   popupBody.replaceChildren(diagnostics(warning),list);
@@ -469,19 +492,34 @@ async function showPlan(names:string[],operation:Operation){
    item.append(el("summary",p.name+" · "+p.id+" · "+p.source),el("pre","winget "+p.args.join(" ")));
    list.append(item);
   }
-  if(operation==="download")return;
   const proceed=button(verbs[operation]+" →","Windows onayına geç",()=>{
    if(running||!proceed.isConnected||!popup.open)return;
-   if(scanning){popupBody.replaceChildren(diagnostics("Tarama tamamlandığında planı yeniden açın."));return;}
+   if(scanning&&operation!=="download"){popupBody.replaceChildren(diagnostics("Tarama tamamlandığında planı yeniden açın."));return;}
    proceed.disabled=true;popup.close();void startQueue(targets,operation,plans);
   },operation==="uninstall"?"danger":"primary");
   popupBody.append(panelActions(button("Vazgeç","İşlemden vazgeç",()=>popup.close()),proceed));
  }catch(e){if(pending.isConnected)pending.textContent=String(e);}
 }
 async function startQueue(names:string[],operation:Operation,plans:Plan[]){
- running=true;sync.disabled=true;notice.hidden=false;notice.textContent="Kuyruğu göster";
+ running=true;setSelection();sync.disabled=true;notice.hidden=false;notice.textContent="Kuyruğu göster";
  const line=el("p","Windows onayı bekleniyor…");
  line.setAttribute("role","status");
+ const log=el("pre","","console-output");
+ log.tabIndex=0;
+ log.setAttribute("aria-label","WinGet komut çıktısı");
+ const screen=el("section","","console");
+ const caption=el("div","","console-caption");
+ caption.append(glyph("terminal"),el("strong","WinGet"),line);
+ screen.append(caption,log);
+ function write(chunk:string){
+  const follow=log.scrollHeight-log.clientHeight-log.scrollTop<24;
+  // Use text nodes only. A child process may print untrusted text.
+  const text=chunk.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+  log.append(document.createTextNode(text));
+  if(log.textContent!.length>96000)log.textContent=log.textContent!.slice(-72000);
+  if(follow)log.scrollTop=log.scrollHeight;
+ }
+ const output=new Channel<string>(write);
  const bar=el("progress");bar.max=plans.length;bar.value=0;
  const stop=button("Kalanları durdur","Kalan paketleri durdur",async()=>{
   stop.disabled=true;
@@ -490,32 +528,36 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
  });
  stop.disabled=true;
  queueTitle.textContent=verbs[operation]+" · "+plans.length+" paket";
- queueBody.replaceChildren(line,bar,diagnostics("Pencereyi gizlemek işlemi durdurmaz. Hata olursa kuyruk durur."),panelActions(stop));
+ queueBody.replaceChildren(screen,bar,panelActions(stop));
  showQueue();
  let refresh=false;
  try{
   const progress=new Channel<number>(index=>{
-   if(!line.isConnected||!plans[index])return;
+   if(!bar.isConnected||!plans[index])return;
    bar.value=index;line.textContent=(index+1)+" / "+plans.length+" · "+plans[index].name;
    if(index===0&&plans.length>1)stop.disabled=false;
   });
-  try{localStorage.removeItem(cacheKey);}catch{}
-  refresh=true;
-  const results=await invoke<Outcome[]>("execute_packages",{names,operation,progress});
-  refresh=results.length>0;
+  refresh=operation!=="download";
+  if(refresh){try{localStorage.removeItem(cacheKey);}catch{}}
+  const results=await invoke<Outcome[]>("execute_packages",{names,operation,progress,output});
+  refresh=refresh&&results.length>0;
   const done=results.filter(r=>r.verified);
   for(const r of done)selected.delete(r.name);
   const remaining=plans.length-results.length;
-  queueTitle.textContent=!results.length?"İşlem iptal edildi":remaining?"Kuyruk durdu":"İşlem sonucu";
-  queueBody.replaceChildren(diagnostics(done.length+" doğrulandı · "+(results.length-done.length)+" doğrulanamadı · "+remaining+" başlatılmadı"));
+  queueTitle.textContent=!results.length?"İşlem iptal edildi":remaining?"Kuyruk durdu":done.length===results.length?"İşlem tamamlandı":"İşlem doğrulanamadı";
+  line.textContent=done.length+" / "+plans.length+" tamamlandı";
   for(const r of results){
    const code=r.code?" · 0x"+(r.code>>>0).toString(16).toUpperCase():"";
-   queueBody.append(statusLine(r.name,r.message+code,r.verified?"Tamam":"Kontrol",r.verified?"good":"caution"));
+   write("\n"+(r.verified?"✓ ":"! ")+r.name+" · "+r.message+code+"\n");
   }
- }catch(e){queueTitle.textContent="İşlem doğrulanamadı";queueBody.replaceChildren(diagnostics(String(e)));}
+  if(remaining)write(remaining+" işlem başlatılmadı.\n");
+ }catch(e){queueTitle.textContent="İşlem doğrulanamadı";line.textContent="Hata";write("\n"+String(e));}
  finally{
-  running=false;notice.textContent="Son işlem sonucu";
-  queueBody.append(panelActions(button("Kapat","Sonucu kapat",()=>queueDialog.close(),"primary")));
+  running=false;notice.textContent="Komut çıktısı";
+  const controls=panelActions(button("Kapat","Sonucu kapat",()=>queueDialog.close(),"primary"));
+  if(operation==="download")controls.prepend(button("Önbelleği aç","İndirilen dosyaları göster",()=>openTool("cache")));
+  queueBody.replaceChildren(screen,controls);
+  log.scrollTop=log.scrollHeight;
   if(refresh)void scan(true);else render();
  }
 }

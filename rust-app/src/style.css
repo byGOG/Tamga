@@ -364,3 +364,30 @@ kbd,.section-heading button { background:#212c3b; border:1px solid #354358; font
 .scan-bar button.notice { color:#89d4ff; cursor:pointer; min-height:0; }
 .popup progress { width:100%; accent-color:#66caff; }
 .popup .status-copy { overflow-wrap:anywhere; min-width:0; }
+
+/* Package actions and live WinGet output */
+.actions { padding:10px 12px; gap:8px; background:linear-gradient(110deg,#19212d,#1c2839); }
+.actions .count { display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 auto; }
+.count strong { display:grid; place-items:center; padding-inline:6px; min-width:27px; height:27px; border-radius:8px; font-variant-numeric:tabular-nums; color:#acdfff; background:#253e55; }
+.actions button,.update-filters button.primary {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;border-radius:9px;padding:8px 12px;}
+.actions [hidden] {display:none;}
+.actions .quiet {background:transparent;border-color:transparent;color:#b7c6dc;}
+.actions .quiet:hover:enabled {background:#2b3e56;}
+.actions .folder,.actions .quiet:has(svg) {padding:7px;}
+.actions .primary,.update-filters button.primary {background:#82d2ff;color:#0b2131;border-color:#8bd4ff;font-weight:650;}
+.actions .primary {min-width:95px;}
+.actions .download {color:#cbe9ff;background:#20364c;border-color:#375574;}
+.update-filters button.primary {margin-left:auto;}
+.terminal-window {width:min(790px,94vw);}
+.terminal-window .popup-body {gap:12px;padding:14px;}
+.console {background:#080f18;border:1px solid #304055;border-radius:11px;overflow:hidden;flex:none;}
+.console-caption {display:flex;align-items:center;gap:9px;background:#172535;border-bottom:1px solid #263449;padding:11px 14px;color:#94dbff;}
+.console-caption p {margin:0 0 0 auto;color:#b2c7da;font-size:12px;}
+.console-output {background:none;margin:0;max-height:none;height:clamp(130px,34vh,370px);padding:15px;user-select:text;color:#cdebe5;font:13px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;}
+@media(max-width:1010px){
+ .actions {gap:4px;padding:7px;}
+ .actions .count span {display:none;}
+ .actions button {padding:7px;gap:4px;}
+ .actions .primary {min-width:65px;}
+ .update-filters {flex-wrap:wrap;}
+}

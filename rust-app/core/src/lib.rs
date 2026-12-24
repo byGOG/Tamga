@@ -251,15 +251,13 @@ fn package_plan(
     if op == Operation::Download {
         args.extend([
             "--download-directory".into(),
-            dir.to_str().ok_or("Geçersiz dizin")?.into(),
+            dir.join(id).to_str().ok_or("Geçersiz dizin")?.into(),
         ]);
     }
     if op == Operation::Install {
         args.push("--no-upgrade".into());
     }
-    if op != Operation::Download {
-        args.push("--disable-interactivity".into());
-    }
+    args.push("--disable-interactivity".into());
     Ok(Plan {
         id: id.into(),
         source: source.into(),
