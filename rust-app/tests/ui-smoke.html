@@ -49,9 +49,8 @@ try {
    const card=[...document.querySelectorAll(".app-card")].find(c=>c.querySelector("h2").textContent===name);
    const img=card?.querySelector(".app-icon img");
    assert(img?.getAttribute("src")==="/brand-logos/"+slug+".png","Wrong logo: "+name);
-   img.loading="eager";
-   await img.decode();
-   assert(Math.min(img.naturalWidth,img.naturalHeight)>=96,"Low resolution: "+name);
+   const png=new DataView(await (await fetch(img.src)).arrayBuffer());
+   assert(png.getUint32(0)===0x89504e47&&Math.min(png.getUint32(16),png.getUint32(20))>=96,"Invalid or low resolution PNG: "+name);
  }
  for(const [name,count] of [["Web",48],["Betik",10]]){
   find('.filter-strip button[aria-label="'+name+'"]').click();
