@@ -41,6 +41,18 @@ try {
  assert(find('.state[data-package="Brave"]').textContent==="BELİRSİZ","Failed query marked absent");
  assert(find(".scan-note").textContent.includes("Kısmi tarama"),"Original scan error lost");
  assert(firefoxChecks===0&&find(".scan-note").textContent.includes("önbellekten"),"Cache not used");
+ const brands = {
+   "uBlock Origin":"ublock-origin", "TWP Translate Web Pages":"twp", "Firefox Relay":"firefox-relay",
+   "WinRAR":"winrar", "Proton VPN":"proton-vpn", "Yahoo Mail":"yahoo-mail"
+ };
+ for(const [name,slug] of Object.entries(brands)){
+   const card=[...document.querySelectorAll(".app-card")].find(c=>c.querySelector("h2").textContent===name);
+   const img=card?.querySelector(".app-icon img");
+   assert(img?.getAttribute("src")==="/brand-logos/"+slug+".png","Wrong logo: "+name);
+   img.loading="eager";
+   await img.decode();
+   assert(Math.min(img.naturalWidth,img.naturalHeight)>=96,"Low resolution: "+name);
+ }
  for(const [name,count] of [["Web",48],["Betik",10]]){
   find('.filter-strip button[aria-label="'+name+'"]').click();
   assert(document.querySelectorAll(".app-card").length===count,"Wrong "+name+" count");

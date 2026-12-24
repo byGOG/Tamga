@@ -29,11 +29,17 @@ for (const [index, entry] of catalog.Applications.entries()) {
   const name = entry.Name;
   const encoded = lookup.get((entry.LogoKey || name).toLowerCase()) || legacyExtras[name];
   let bytes;
+  let fileStem = String(index);
   if (Object.hasOwn(overrides, name)) {
     // Existing Tamga vendor overrides take precedence over the catalog.
     const filename = overrides[name];
-    if (!/^[a-z0-9-]+\.png$/i.test(filename)) throw new Error('Invalid logo filename');
-    bytes = await readFile(resolve(repo, 'assets', filename));
+    if (!/^(?:brands\/)?[a-z0-9-]+\.png$/i.test(filename)) throw new Error('Invalid logo filename');
+    if (filename.startsWith('brands/')) {
+      bytes = await readFile(resolve(scriptDir, filename));
+      fileStem = filename.slice('brands/'.length, -4);
+    } else {
+      bytes = await readFile(resolve(repo, 'assets', filename));
+    }
   } else if (typeof encoded === 'string') {
     bytes = Buffer.from(encoded, 'base64');
   } else {
@@ -41,7 +47,7 @@ for (const [index, entry] of catalog.Applications.entries()) {
     continue;
   }
   const ext = typeOfImage(bytes);
-  const file = index + '.' + ext;
+  const file = fileStem + '.' + ext;
   await writeFile(resolve(output, file), bytes);
   paths[name] = '/brand-logos/' + file;
 }

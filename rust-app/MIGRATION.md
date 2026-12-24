@@ -5,7 +5,7 @@ Referans: main @ 32d7367503dd784c1644f933210bd4fcd288d8a8, Tamga.ps1 (5.004 sat�
 | Mevcut bileşen / fonksiyonlar | Aşama 1 (bu PR) | Tam eşdeğerlik için sonraki iş |
 | --- | --- | --- |
 | XAML, TamgaWindowLayout, DPI/Mica, WPF erişilebilirlik | Tauri pencere, koyu tema, etiketli kontroller | DWM, ekran okuyucu canlı duyuruları, odak ve F1/F5/Ctrl kısayolları |
-| Import-TamgaCatalog, resmi site, Get-TamgaLogoCatalog | Şema 1 gömülü, doğrulama, HTTPS açma, tüm kayıtlar, LogoKey ve yerel vendor logoları | Katalog/marka verisi ağ yenileme ve atomik cache |
+| Import-TamgaCatalog, resmi site, Get-TamgaLogoCatalog | Şema 1 gömülü, doğrulama, HTTPS açma, tüm kayıtlar, LogoKey ve yerel marka logoları. uBlock Origin, TWP, Firefox Relay, WinRAR, Proton VPN ve Yahoo Mail simgeleri Rust dizininde | Katalog/marka verisi ağ yenileme ve atomik cache |
 | Update-AppList, Set-ActiveCategory, arama/çoklu seçim | Türkçe arama, liste/kart görünümü, kategori, çoklu seçim, görünenleri seçme, Web ve Betik filtreleri, durum filtreleri ve rozetleri | Kart taşması ve görünüm geçişi üç pencere boyutunda test edilir. Sonraki iş: yüksek DPI kontrolü |
 | Resolve-WingetExecutable | WindowsApps alias; komut satırı araması yok | App Installer paket konumunu güvenli WinRT/Windows API ile bulma, eksik alias onarım akışı |
 | Start/Complete-SystemScan, ConvertFrom-WingetUpgradeOutput | Açılış/F5 taraması, EN/TR tablo ayrıştırma, eksik sonuçlarda iki eşzamanlı tam kimlik sorgusu, belirsiz durum, 5 dakikalık tekil sorgu önbelleği, F5 ile zorunlu yenileme | WinGet API veya daha kapsamlı yerel dil/Unicode testleri |
