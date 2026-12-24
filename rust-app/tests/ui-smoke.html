@@ -54,7 +54,10 @@ try {
    find('button[aria-label="'+title+'"]').click();
    const dialog=find("dialog[open]");
    assert(dialog&&dialog.getBoundingClientRect().bottom<=innerHeight,"Dialog "+title);
-   if(title==="Hakkında")assert(dialog.textContent.includes("Katalog tarihi")&&dialog.textContent.includes("2026-04-17"),"Missing catalog date");
+   if(title==="Hakkında"){
+     assert(!dialog.textContent.includes("Katalog tarihi")&&!dialog.textContent.includes("2026-04-17"),"Unexpected catalog date in About");
+     assert(dialog.textContent.includes(" uygulama")&&dialog.textContent.includes(" kategori"),"Missing catalog counts");
+   }
    backdrop(dialog);
  }
  document.body.dataset.result="pass";
