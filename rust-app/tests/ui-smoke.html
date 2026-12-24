@@ -69,6 +69,29 @@ try {
  backdrop(find(".drawer"));
  find('[data-layout="grid"]').click();
  assert(find(".gallery"),"Grid missing");
+ search.value="";search.dispatchEvent(new Event("input"));
+ function checkCards(){
+   const cards=document.querySelectorAll(".gallery .app-card");
+   assert(cards.length>1,"Need multiple cards");
+   for(const card of cards){
+     const box=card.getBoundingClientRect();
+     for(const item of card.querySelectorAll(".app-content,.app-icon,.card-actions,.card-actions > *")){
+       const rect=item.getBoundingClientRect();
+       assert(rect.bottom<=box.bottom-8&&rect.top>=box.top+8&&rect.left>=box.left+8&&rect.right<=box.right-8,"Card overflow: "+card.querySelector("h2").textContent);
+     }
+     assert(card.querySelector(".app-content").getBoundingClientRect().bottom<=card.querySelector(".card-actions").getBoundingClientRect().top,"Overlapping actions");
+   }
+ }
+ checkCards();
+ find('nav button[aria-label="İnternet Tarayıcıları"]').click();
+ assert(document.querySelectorAll(".gallery .app-card").length===7,"Browser category");
+ checkCards();
+ const first=find(".gallery .app-card input");
+ first.click();
+ find('[data-layout="list"]').click();
+ assert(!find(".gallery")&&find(".app-card input").checked,"Lost selection on layout change");
+ find('[data-layout="grid"]').click();
+ checkCards();
  for(const title of ["WinGet","Güvenlik Merkezi","Hakkında"]){
    find('button[aria-label="'+title+'"]').click();
    const dialog=find("dialog[open]");

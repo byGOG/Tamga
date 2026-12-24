@@ -312,6 +312,7 @@ pub enum SystemShortcut {
     Defender,
     Uac,
     Cache,
+    #[serde(rename = "winget", alias = "win_get")]
     WinGet,
 }
 
@@ -468,6 +469,14 @@ pub fn launch_target(name: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn winget_shortcut_matches_frontend() {
+        for target in [r#""winget""#, r#""win_get""#] {
+            assert!(matches!(serde_json::from_str::<SystemShortcut>(target), Ok(SystemShortcut::WinGet)));
+        }
+        assert!(serde_json::from_str::<SystemShortcut>(r#""arbitrary""#).is_err());
+    }
+
     #[test]
     fn exact_lookup_does_not_treat_errors_as_absence() {
         let response = |code: u32| ReadResult {

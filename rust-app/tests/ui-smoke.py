@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as tmp:
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(target))
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        for size in ("780,600","1100,800"):
+        for size in ("780,600","1100,800","1366,768"):
             result = subprocess.run(["google-chrome","--headless","--disable-gpu","--no-first-run",
                 "--user-data-dir="+tmp+"/profile"+size,"--window-size="+size,"--virtual-time-budget=9000",
                 "--dump-dom",f"http://127.0.0.1:{server.server_port}/"],capture_output=True,text=True,timeout=45,check=True)
