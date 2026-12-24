@@ -32,9 +32,10 @@ async function resolveMissingEntries(snapshot:Inventory){
  if(!catalog||snapshot.complete||!snapshot.winget_version)return;
  const queue=catalog.Applications.filter(a=>isPackage(a)&&!record(a));
  const count=queue.length;
+ const started=performance.now();
  let done=0;
  async function worker(){
-  while(queue.length){
+  while(queue.length&&performance.now()-started<90000){
    const a=queue.shift()!;
    try {
     const p=await invoke<Package|null>("check_package",{name:a.Name});
@@ -52,7 +53,9 @@ async function resolveMissingEntries(snapshot:Inventory){
  }
  await Promise.all([worker(),worker()]);
  const unresolved=catalog.Applications.filter(a=>state(a)==="unknown").length;
- if(count) snapshot.error=unresolved?unresolved+" uygulamanın durumu doğrulanamadı.":"Katalog taraması tamamlandı.";
+ if(count&&unresolved){
+  snapshot.error=[snapshot.error,unresolved+" uygulamanın durumu doğrulanamadı."].filter(Boolean).join(" ");
+ }
 }
 const isPackage=(a:Entry)=>Boolean(a.Id)&&(!a.Action||a.Action==="Winget");
 const record=(a:Entry)=>a.Id?packageMap.get(a.Id.toLowerCase()):undefined;
@@ -164,7 +167,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.1.0","Rust önizleme"),metric("Katalog",catalog?.UpdatedAt??"—",catalog?catalog.Applications.length+" uygulama · "+catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.1.0","Rust önizleme"),metric("Katalog tarihi",catalog?.UpdatedAt??"—",catalog?catalog.Applications.length+" uygulama · "+catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
   diagnostics("Önizleme modu: paket kurma, kaldırma ve güncelleme işlemleri yürütülmez."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -339,10 +342,10 @@ async function showDetail(a:Entry){
  const installed=el("div","","version-box"),installedText=el("strong");
  installed.append(el("small","Kurulu sürüm"),installedText);
  const available=el("div","","version-box"),versionText=el("strong",record(a)?.available??"—");
- available.append(el("small","Katalog sürümü"),versionText);
+ available.append(el("small","Güncel sürüm"),versionText);
  versions.append(installed,glyph("arrow"),available);versions.hidden=!isPackage(a);
  const fields=el("dl","","fields");
- fields.append(field("Paket kimliği",a.Id??undefined),field("Kaynak",isPackage(a)?source(a):a.Action??"Web"),field("Katalog tarihi",catalog?.UpdatedAt));
+ fields.append(field("Paket kimliği",a.Id??undefined),field("Kaynak",isPackage(a)?source(a):a.Action??"Web"));
  const metaStatus=el("p",isPackage(a)?"WinGet ayrıntıları alınıyor…":"Bu kaynak önizleme modunda çalıştırılmaz.","muted");
  const meta=el("section","","detail-section");
  drawerBody.replaceChildren(hero,versions,el("h3","Paket bilgileri","detail-label"),fields,metaStatus,meta);

@@ -2,7 +2,7 @@
 <div id="app"></div>
 <script>
 window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
- if(command==="catalog")return (await fetch("/fixture.json")).json();
+ if(command==="catalog")return {...await (await fetch("/fixture.json")).json(),UpdatedAt:"2026-04-17"};
  if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
  if(command==="check_package"){
   if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:null};
@@ -29,6 +29,8 @@ try {
  for(let n=0;n<100&&!find(".state.missing");n++)await new Promise(resolve=>setTimeout(resolve,50));
  assert(!document.body.innerText.includes("Kontrol et"),"Manual lookup remains");
  assert(find(".state.installed")&&find(".state.unknown"),"Installed or error state missing");
+ assert(find('.state[data-package="Brave"]').textContent==="BELİRSİZ","Failed query marked absent");
+ assert(find(".scan-note").textContent.includes("Kısmi tarama"),"Original scan error lost");
  const tools=find(".side-tools");
  const y=tools.getBoundingClientRect().top;
  find("nav").scrollTop=500;
@@ -43,6 +45,8 @@ try {
  find('.app-card button[aria-label="Mozilla Firefox uygulama ayrıntıları"]').click();
  await new Promise(resolve=>setTimeout(resolve,50));
  assert(find(".drawer[open] .app-hero")&&find(".drawer .versions").innerText.includes("99.5")&&find(".drawer details"),"Sheet missing details");
+ assert(find(".drawer .versions").innerText.includes("Güncel sürüm"),"Missing current version label");
+ assert(!find(".drawer").textContent.includes("Katalog tarihi")&&!find(".drawer").textContent.includes("2026-04-17"),"Catalog date leaked into package details");
  backdrop(find(".drawer"));
  find('[data-layout="grid"]').click();
  assert(find(".gallery"),"Grid missing");
@@ -50,6 +54,7 @@ try {
    find('button[aria-label="'+title+'"]').click();
    const dialog=find("dialog[open]");
    assert(dialog&&dialog.getBoundingClientRect().bottom<=innerHeight,"Dialog "+title);
+   if(title==="Hakkında")assert(dialog.textContent.includes("Katalog tarihi")&&dialog.textContent.includes("2026-04-17"),"Missing catalog date");
    backdrop(dialog);
  }
  document.body.dataset.result="pass";

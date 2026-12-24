@@ -309,17 +309,10 @@ pub(crate) fn run_winget(args: &[&str]) -> Result<ReadResult, String> {
             .join("Microsoft")
             .join("WindowsApps")
             .join("winget.exe");
-        let output = std::process::Command::new(exe)
-            .args(args)
-            .creation_flags(0x08000000)
-            .output()
-            .map_err(|e| format!("WinGet açılamadı: {e}"))?;
-        Ok(ReadResult {
-            success: output.status.success(),
-            code: output.status.code(),
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        })
+        let mut command = std::process::Command::new(exe);
+        command.args(args).creation_flags(0x08000000);
+        let seconds = if args.starts_with(&["list", "--id"]) { 15 } else { 45 };
+        read_with_timeout(&mut command, std::time::Duration::from_secs(seconds))
     }
 }
 pub fn download_directory() -> PathBuf {
@@ -328,4 +321,58 @@ pub fn download_directory() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("%LOCALAPPDATA%"))
         .join("Tamga")
         .join("packages")
+}
+
+#[cfg(any(windows, test))]
+fn read_with_timeout(command: &mut std::process::Command, timeout: std::time::Duration) -> Result<ReadResult, String> {
+    use std::{io::Read, process::Stdio, sync::mpsc, thread, time::Instant};
+    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().map_err(|e| format!("WinGet açılamadı: {e}"))?;
+    let deadline = Instant::now() + timeout;
+    // Drain both streams concurrently, even when output exceeds the OS pipe buffer.
+    let (tx, rx) = mpsc::channel();
+    let streams: [Box<dyn Read + Send>; 2] = [
+        Box::new(child.stdout.take().unwrap()), Box::new(child.stderr.take().unwrap())
+    ];
+    for (index, mut stream) in streams.into_iter().enumerate() {
+        let sender = tx.clone();
+        thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let result = stream.read_to_end(&mut bytes).map(|_| String::from_utf8_lossy(&bytes).into_owned());
+            let _ = sender.send((index, result));
+        });
+    }
+    drop(tx);
+    let mut read = || -> Result<ReadResult, String> {
+        let mut output = [String::new(), String::new()];
+        for _ in 0..2 {
+            let (index, result) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .map_err(|_| "WinGet sorgusu zaman aşımına uğradı.")?;
+            output[index] = result.map_err(|e| e.to_string())?;
+        }
+        let status = loop {
+            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? { break status; }
+            if Instant::now() >= deadline { return Err("WinGet sorgusu zaman aşımına uğradı.".into()); }
+            thread::sleep(std::time::Duration::from_millis(20));
+        };
+        let [stdout, stderr] = output;
+        Ok(ReadResult { success: status.success(), code: status.code(), stdout, stderr })
+    };
+    let result = read();
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn query_deadline_and_output() {
+    use std::{process::Command, time::Duration};
+    let result = read_with_timeout(Command::new("printf").arg("ok"), Duration::from_secs(5)).unwrap();
+    assert_eq!(result.stdout, "ok");
+    assert!(result.success);
+    let error = read_with_timeout(Command::new("sleep").arg("5"), Duration::from_millis(100)).unwrap_err();
+    assert!(error.contains("zaman aşımı"));
 }

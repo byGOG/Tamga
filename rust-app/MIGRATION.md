@@ -6,10 +6,10 @@ Referans: main @ 32d7367503dd784c1644f933210bd4fcd288d8a8, Tamga.ps1 (5.004 sat�
 | --- | --- | --- |
 | XAML, TamgaWindowLayout, DPI/Mica, WPF erişilebilirlik | Tauri pencere, koyu tema, etiketli kontroller | DWM, ekran okuyucu canlı duyuruları, odak ve F1/F5/Ctrl kısayolları |
 | Import-TamgaCatalog, resmi site, Get-TamgaLogoCatalog | Şema 1 gömülü, doğrulama, HTTPS açma, tüm kayıtlar, LogoKey ve yerel vendor logoları | Katalog/marka verisi ağ yenileme ve atomik cache |
-| Update-AppList, Set-ActiveCategory, arama/çoklu seçim | Arama, kategori, çoklu seçim ve temizleme | Hepsini seç, kategori eşleştirme, detay çekmecesi, kurulu durum rozetleri |
+| Update-AppList, Set-ActiveCategory, arama/çoklu seçim | Türkçe arama, liste/kart görünümü, kategori, çoklu seçim, görünenleri seçme, durum filtreleri ve rozetleri | Kategori eşleştirme testleri |
 | Resolve-WingetExecutable | WindowsApps alias; komut satırı araması yok | App Installer paket konumunu güvenli WinRT/Windows API ile bulma, eksik alias onarım akışı |
-| Start/Complete-SystemScan, ConvertFrom-WingetUpgradeOutput | Açılış/F5 taraması, EN/TR tablo ayrıştırma, tam paket kimliği durumları, belirsiz durum | 5 dk cache, WinGet API veya daha kapsamlı yerel dil/Unicode testleri |
-| Invoke-WingetSearchInTerminal, Show-AppDetail, Get-AppDetail* | Katalog + WinGet show ayrıntıları, bilinen alanlar, ham çıktı | Harici paket araması ve daha kapsamlı metadata yerelleştirmesi |
+| Start/Complete-SystemScan, ConvertFrom-WingetUpgradeOutput | Açılış/F5 taraması, EN/TR tablo ayrıştırma, eksik sonuçlarda iki eşzamanlı tam kimlik sorgusu, belirsiz durum | 5 dk cache, WinGet API veya daha kapsamlı yerel dil/Unicode testleri |
+| Invoke-WingetSearchInTerminal, Show-AppDetail, Get-AppDetail* | Ayrıntı panelinde WinGet sürümü, teknik bilgiler ve ham çıktı. Katalog tarihi Hakkında bölümünde | Harici paket araması ve daha kapsamlı metadata yerelleştirmesi |
 | Start-NextInstall, Get-PackageOperationArguments, Initialize-MicrosoftStoreSource, Add-RequiredPackageDependencies | Güvenli argüman planı, katalog kaynak ve ek paket ayrımı | Onaylı native yürütücü, kaynak anlaşmaları, Store retry, ek paket sürümü/skip doğrulaması, WebView2 bağımlılığı, etkileşimli fallback |
 | Start-InstallQueueExecution, Complete-InstallQueue, Test-PackageOperationApplied | Seçili paketlerin işlem planı | Seri işlem kuyruğu, iptal, işlem çıktısı, durum doğrulama, ilerleme, çıkış kodu, Discord pencere watcher değerlendirmesi |
 | Request-AppUninstall | Yalnızca plan | Açık kaldırma onayı, kurulu paket kimliği, işlem sonucu ve tarama |
