@@ -13,7 +13,7 @@ window.__TAURI_INTERNALS__={invoke:async (command,args)=>{
  if(command==="scan_system")scans++;
  if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
  if(command==="check_package"){
-  if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:null};
+  if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:null,source:"winget"};
   if(args.name==="Mozilla Firefox")firefoxChecks++;
   if(args.name==="Brave"&&scans===1)throw Error("offline");
   return null;
@@ -35,7 +35,7 @@ function backdrop(dialog){
 }
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 try {
- for(let n=0;n<100&&!find(".state.missing");n++)await new Promise(resolve=>setTimeout(resolve,50));
+ for(let n=0;n<100&&(!find(".state.missing")||find(".sync").disabled);n++)await new Promise(resolve=>setTimeout(resolve,50));
  assert(!document.body.innerText.includes("Kontrol et"),"Manual lookup remains");
  assert(find(".state.installed")&&find(".state.unknown"),"Installed or error state missing");
  assert(find('.state[data-package="Brave"]').textContent==="BELİRSİZ","Failed query marked absent");
