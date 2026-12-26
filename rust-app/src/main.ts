@@ -1,3 +1,4 @@
+import { terminalWriter } from "./terminal";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import "./style.css";
 import { logoPaths } from "./generated/logo-paths";
@@ -228,7 +229,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.3.2","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.3.3","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
   diagnostics("Kurulum, kaldırma ve güncelleme yalnızca Windows onayıyla başlar."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -632,14 +633,7 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
  const caption=el("div","","console-caption");
  caption.append(glyph("terminal"),el("strong","WinGet"),line);
  screen.append(caption,log);
- function write(chunk:string){
-  const follow=log.scrollHeight-log.clientHeight-log.scrollTop<24;
-  // Use text nodes only. A child process may print untrusted text.
-  const text=chunk.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/\r\n/g,"\n").replace(/\r/g,"\n");
-  log.append(document.createTextNode(text));
-  if(log.textContent!.length>96000)log.textContent=log.textContent!.slice(-72000);
-  if(follow)log.scrollTop=log.scrollHeight;
- }
+ const write=terminalWriter(log);
  const output=new Channel<string>(write);
  const bar=el("progress");bar.max=plans.length;bar.value=0;
  const stop=button("Kalanları durdur","Kalan paketleri durdur",async()=>{

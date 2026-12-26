@@ -396,3 +396,15 @@ kbd,.section-heading button { background:#212c3b; border:1px solid #354358; font
 .app-card.selectable:has(input:checked) { box-shadow:inset 3px 0 #7fccff; }
 .update-card .visibility-toggle { color:#93cdfc; background:transparent; border:0; font-size:12px; margin-top:4px; padding:3px 0; }
 .update-card .visibility-toggle:hover { color:#cbebff; text-decoration:underline; }
+
+/* WinGet terminal */
+.console-output {color:#d2deee;background:#080f19;line-height:1.72;tab-size:4;}
+.console-output .term-prompt,.console-output .term-info {color:#83d7ff;}
+.console-output .term-verb {color:#cfafff;font-weight:650;}
+.console-output .term-option {color:#92a9cb;}
+.console-output .term-value {color:#fae2b0;}
+.console-output .term-progress {color:#60dfdc;}
+.console-output .term-success {color:#75e6a7;font-weight:600;}
+.console-output .term-warning {color:#ffc571;}
+.console-output .term-error {color:#ff8e9c;font-weight:600;}
+.console-output ::selection {background:#375c85;color:white;}

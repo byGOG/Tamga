@@ -10,7 +10,9 @@ window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=
   attempts.push(args.operation);
   if(args.operation==="uninstall")return [];
   args.progress.onmessage(0);
-  args.output.onmessage("> winget "+args.operation+"\n%50 <b>çıktı</b>\n");
+  args.output.onmessage("> winget "+args.operation+" --id Google.Chrome\r");
+  args.output.onmessage("\n%50 <b>çıktı</b>\nSuccess");
+  args.output.onmessage("fully installed\nÇıkış kodu: 0\n");
   await new Promise(resolve=>setTimeout(resolve,10));
   return [{name:args.names[0],verified:true,message:"Örnek sonuç",code:0}];
  }
@@ -194,6 +196,9 @@ try {
  proceed().click();
  await new Promise(resolve=>setTimeout(resolve,1));
  const output=find("dialog[open] .console-output");
+ assert(output.querySelector(".term-verb").textContent==="download"&&output.querySelector(".term-option").textContent==="--id","Command highlighting");
+ assert(output.textContent.includes("Google.Chrome\n%50")&&output.querySelectorAll(".term-success").length===2,"Split output lost");
+ assert(getComputedStyle(output.querySelector(".term-progress")).color!==getComputedStyle(output.querySelector(".term-success")).color,"Progress and success colors");
  assert(output.textContent.includes("winget download")&&!output.querySelector("b"),"No safe live output");
  await new Promise(resolve=>setTimeout(resolve,40));
  assert(scans===fullScans&&checks===beforeAction+2&&attempts.at(-1)==="download"&&output.isConnected&&output.textContent.includes("Örnek sonuç"),"Download rescan or missing log");

@@ -75,3 +75,16 @@ test("hidden versions never suppress the next offer or a different package",()=>
  assert.equal(hiddenVersion({...p,available:"3"},hidden),false);
  assert.equal(hiddenVersion({...p,id:"Vendor.Other"},hidden),false);
 });
+
+import {terminalTone} from "../src/terminal.ts";
+test("WinGet terminal distinguishes command, progress, exit code and summary",()=>{
+ for(const [line,tone] of [
+  ["> winget uninstall --id 7zip.7zip --exact --source winget --disable-interactivity","command"],
+  ["Found 7-Zip 26.06 (x64 edition) [7zip.7zip]","info"],
+  ["Starting package uninstall...","progress"],["Successfully uninstalled","success"],
+  ["Çıkış kodu: 0","success"],["✓ 7-Zip · Kaldırıldı","success"],
+  ["%48 indiriliyor","progress"],["Çıkış kodu: -17","error"],["Exit code: 0x80070005","error"],
+  ["! İşlem doğrulanamadı","error"],["1 işlem başlatılmadı.","warning"],["Uyarı: test","warning"],
+  ["Package installation failed","error"],["7-Zip","normal"]
+ ])assert.equal(terminalTone(line),tone,line);
+});
