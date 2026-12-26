@@ -442,3 +442,12 @@ kbd,.section-heading button { background:#212c3b; border:1px solid #354358; font
 .selection-item small {margin-top:3px;}
 @media(max-width:1090px){.selection-stack {display:none;}}
 @media(max-width:900px){.actions button.count{padding:3px;gap:3px;}}
+
+/* Local package icons leave the copyable terminal text intact. */
+.terminal-logo {display:inline-grid;place-items:center;width:22px;height:22px;vertical-align:middle;flex:none;color:#90b0c9;}
+.terminal-logo img {width:100%;height:100%;object-fit:contain;border-radius:4px;}
+.terminal-logo:has(img) svg {display:none;}
+.console-caption strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.console-caption p {flex:none;}
+.term-result {line-height:34px;}
+.term-result .terminal-logo {margin-right:9px;}

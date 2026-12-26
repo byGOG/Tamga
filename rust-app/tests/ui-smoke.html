@@ -14,7 +14,7 @@ window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=
   args.output.onmessage("\n%50 <b>çıktı</b>\nSuccess");
   args.output.onmessage("fully installed\nÇıkış kodu: 0\n");
   await new Promise(resolve=>setTimeout(resolve,10));
-  return [{name:args.names[0],verified:true,message:"Örnek sonuç",code:0}];
+  return args.names.map(name=>({name,verified:true,message:"Örnek sonuç",code:0}));
  }
  if(command==="catalog"){
   const data={...await (await fetch("/fixture.json")).json(),UpdatedAt:"2026-04-17"};
@@ -206,6 +206,7 @@ try {
  proceed().click();
  await new Promise(resolve=>setTimeout(resolve,1));
  const output=find("dialog[open] .console-output");
+ assert(find("dialog[open] .console-caption img").src===find(".chosen .app-icon img").src,"Wrong active logo");
  assert(output.querySelector(".term-verb").textContent==="download"&&output.querySelector(".term-option").textContent==="--id","Command highlighting");
  assert(output.textContent.includes("Google.Chrome\n%50")&&output.querySelectorAll(".term-success").length===2,"Split output lost");
  assert(getComputedStyle(output.querySelector(".term-progress")).color!==getComputedStyle(output.querySelector(".term-success")).color,"Progress and success colors");
@@ -214,6 +215,21 @@ try {
  assert(scans===fullScans&&checks===beforeAction+2&&attempts.at(-1)==="download"&&output.isConnected&&output.textContent.includes("Örnek sonuç"),"Download rescan or missing log");
  assert(find('button[aria-label="İndirilen dosyaları göster"]'),"Cache shortcut missing");
  assert(JSON.parse(localStorage.getItem("tamga.inventory.v1")).time===savedTime,"Action extended full cache lifetime");
+ backdrop(find("dialog[open]"));
+ find('nav button[aria-label="Tüm uygulamalar"]').click();
+ const expected=["WizTree","WinRAR","7-Zip"].map(name=>{
+   const input=find('input[aria-label="'+name+' seç"]');
+   input.click();
+   return input.closest(".app-card").querySelector(".app-icon img").src;
+ });
+ await openPlan("download");
+ proceed().click();
+ await new Promise(resolve=>setTimeout(resolve,50));
+ const results=[...document.querySelectorAll("dialog[open] .term-result")];
+ assert(results.length===3&&results.every((row,i)=>row.querySelector("img").src===expected[i]),"Wrong result logos");
+ const broken=results[0].querySelector("img");
+ broken.dispatchEvent(new Event("error"));
+ assert(!broken.isConnected&&results[0].querySelector("svg")&&results[0].textContent.includes("WizTree"),"Missing fallback");
  document.body.dataset.result="pass";
 }catch(e){document.body.dataset.failure=String(e);}
 </script></html>

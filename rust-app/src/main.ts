@@ -230,7 +230,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.3.4","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.3.5","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
   diagnostics("Kurulum, kaldırma ve güncelleme yalnızca Windows onayıyla başlar."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -657,6 +657,19 @@ async function showPlan(names:string[],operation:Operation){
   popupBody.append(panelActions(button("Vazgeç","İşlemden vazgeç",()=>popup.close()),proceed));
  }catch(e){if(pending.isConnected)pending.textContent=String(e);}
 }
+function terminalLogo(name:string){
+ const icon=el("span","","terminal-logo");
+ icon.setAttribute("aria-hidden","true");
+ icon.append(glyph("install"));
+ if(Object.hasOwn(logoPaths,name)){
+  const img=el("img");
+  img.alt="";
+  img.addEventListener("error",()=>img.remove(),{once:true});
+  img.src=logoPaths[name];
+  icon.append(img);
+ }
+ return icon;
+}
 async function startQueue(names:string[],operation:Operation,plans:Plan[]){
  running=true;setSelection();sync.disabled=true;notice.hidden=false;notice.textContent="Kuyruğu göster";
  const line=el("p","Windows onayı bekleniyor…");
@@ -685,7 +698,9 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
  try{
   const progress=new Channel<number>(index=>{
    if(!bar.isConnected||!plans[index])return;
-   bar.value=index;line.textContent=(index+1)+" / "+plans.length+" · "+plans[index].name;
+   const name=plans[index].name;
+   caption.replaceChildren(terminalLogo(name),el("strong",name),line);
+   bar.value=index;line.textContent=(index+1)+" / "+plans.length+" · WinGet";
    if(index===0&&plans.length>1)stop.disabled=false;
   });
   refresh=operation!=="download";
@@ -699,13 +714,15 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
   const remaining=plans.length-results.length;
   queueTitle.textContent=!results.length?"İşlem iptal edildi":remaining?"Kuyruk durdu":done.length===results.length?"İşlem tamamlandı":"İşlem doğrulanamadı";
   line.textContent=done.length+" / "+plans.length+" tamamlandı";
+  if(results.length)write("\n");
   for(const r of results){
    const code=r.code?" · 0x"+(r.code>>>0).toString(16).toUpperCase():"";
-   write("\n"+(r.verified?"✓ ":"! ")+r.name+" · "+r.message+code+"\n");
+   write((r.verified?"✓ ":"! ")+r.name+" · "+r.message+code+"\n",terminalLogo(r.name));
   }
   if(remaining)write(remaining+" işlem başlatılmadı.\n");
  }catch(e){queueTitle.textContent="İşlem doğrulanamadı";line.textContent="Hata";write("\n"+String(e));}
  finally{
+  caption.replaceChildren(glyph("terminal"),el("strong","WinGet"),line);
   running=false;notice.textContent="Komut çıktısı";
   const controls=panelActions(button("Kapat","Sonucu kapat",()=>queueDialog.close(),"primary"));
   if(operation==="download")controls.prepend(button("Önbelleği aç","İndirilen dosyaları göster",()=>openTool("cache")));

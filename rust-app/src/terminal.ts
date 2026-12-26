@@ -34,7 +34,7 @@ export function terminalWriter(log:HTMLElement){
  let pending="",cr=false,size=0;
  let row=document.createElement("span");
  log.append(row);
- return (chunk:string)=>{
+ return (chunk:string,icon?:HTMLElement)=>{
   if(!chunk)return;
   const follow=log.scrollHeight-log.clientHeight-log.scrollTop<24;
   const text=cr&&chunk.startsWith("\n")?chunk.slice(1):chunk;
@@ -45,6 +45,10 @@ export function terminalWriter(log:HTMLElement){
    const finished=i<parts.length-1;
    const clean=pending.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"");
    paint(row,clean+(finished?"\n":""));
+   if(i===0&&icon){
+    row.classList.add("term-result");
+    row.prepend(icon);
+   }
    if(finished){
     size+=clean.length+1;
     pending="";
