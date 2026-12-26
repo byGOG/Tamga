@@ -40,7 +40,6 @@ export function updateSummary(current:number,unknown:number){
 export const inventoryTTL=60*60*1000;
 export type Snapshot={
  key:string; time:number; winget:string; packages:LookupPackage[]; absent:string[];
- uac:boolean|null; reboot:boolean|null; reasons:string[];
 };
 
 // Absence is stored explicitly. A partial list must never turn a lookup error
@@ -50,9 +49,7 @@ export function readSnapshot(raw:string|null,key:string,now:number,ids:Map<strin
  try{
   const data:Snapshot=JSON.parse(raw);
   if(!data||data.key!==key||!Number.isFinite(data.time)||data.time>now||now-data.time>=inventoryTTL||
-    typeof data.winget!=="string"||!data.winget.trim()||!Array.isArray(data.packages)||!Array.isArray(data.absent)||
-    !Array.isArray(data.reasons)||!data.reasons.every(s=>typeof s==="string")||
-    ![true,false,null].includes(data.uac)||![true,false,null].includes(data.reboot))return;
+    typeof data.winget!=="string"||!data.winget.trim()||!Array.isArray(data.packages)||!Array.isArray(data.absent))return;
   const installed=new Set<string>();
   for(const p of data.packages){
    if(!p?.id||!cachedResult({time:now,value:p},p.id,now))return;

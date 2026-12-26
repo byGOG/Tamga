@@ -45,7 +45,7 @@ test("unknown versions are explicitly labelled",()=>{
 
 import {readSnapshot,inventoryTTL} from "../src/package-status.ts";
 const ids=new Map([["App","Vendor.App"],["Other","Vendor.Other"]]);
-const snapshot={time:100,key:"v1",winget:"1",uac:true,reboot:null,reasons:[],
+const snapshot={time:100,key:"v1",winget:"1",
  packages:[{id:"Vendor.App",name:"App",installed:"1",available:"2",source:"winget"}],absent:["Other"]};
 test("inventory expires one hour after the scan, not the last read",()=>{
  const raw=JSON.stringify(snapshot);

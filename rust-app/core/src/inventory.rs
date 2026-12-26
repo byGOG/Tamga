@@ -18,9 +18,6 @@ pub struct Inventory {
     pub packages: Vec<Package>,
     pub complete: bool,
     pub error: Option<String>,
-    pub reboot_pending: Option<bool>,
-    pub reboot_reasons: Vec<String>,
-    pub uac_enabled: Option<bool>,
 }
 
 fn clean(input: &str) -> String {
@@ -189,15 +186,11 @@ pub fn parse_list(output: &str) -> (Vec<Package>, bool) {
 }
 
 pub fn scan() -> Inventory {
-    let (reboot_pending, reboot_reasons) = reboot_status();
     let mut result = Inventory {
         winget_version: None,
         packages: vec![],
         complete: false,
         error: None,
-        reboot_pending,
-        reboot_reasons,
-        uac_enabled: uac_enabled(),
     };
     match read_winget(ReadOperation::Version) {
         Ok(v) if v.success && !v.stdout.trim().is_empty() => {
@@ -345,59 +338,6 @@ pub fn shortcut_target(target: SystemShortcut) -> Result<PathBuf, String> {
 fn system_exe(name: &str) -> Result<PathBuf, String> {
     let win = std::env::var_os("SystemRoot").ok_or("Windows dizini bulunamadı")?;
     Ok(PathBuf::from(win).join("System32").join(name))
-}
-
-#[cfg(windows)]
-fn reg_query(key: &str, value: Option<&str>) -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    let mut cmd = std::process::Command::new(system_exe("reg.exe").ok()?);
-    cmd.args(["query", key]).creation_flags(0x08000000);
-    if let Some(value) = value {
-        cmd.args(["/v", value]);
-    }
-    let out = cmd.output().ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
-fn reboot_status() -> (Option<bool>, Vec<String>) {
-    #[cfg(windows)]
-    {
-        let mut reasons = Vec::new();
-        for (key, reason) in [
-            (r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending", "Windows bileşen hizmeti (CBS): RebootPending kaydı var."),
-            (r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired", "Windows Update: RebootRequired kaydı var."),
-        ] {
-            if reg_query(key, None).is_some() {
-                reasons.push(reason.to_owned());
-            }
-        }
-        let confirmed = !reasons.is_empty();
-        // Absence and inaccessible keys are indistinguishable with reg.exe.
-        (confirmed.then_some(true), reasons)
-    }
-    #[cfg(not(windows))]
-    {
-        (None, Vec::new())
-    }
-}
-fn uac_enabled() -> Option<bool> {
-    #[cfg(windows)]
-    {
-        let out = reg_query(
-            r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System",
-            Some("EnableLUA"),
-        )?;
-        match out.split_whitespace().last()? {
-            "0x1" => Some(true),
-            "0x0" => Some(false),
-            _ => None,
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        None
-    }
 }
 
 pub fn launch_target(name: &str) -> Result<PathBuf, String> {

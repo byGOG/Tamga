@@ -3,8 +3,14 @@
 <script>
 const warmStart=innerWidth>1250;
 const fullScans=warmStart?1:2;
+let probe="ready";
 let attempts=[],scans=0,firefoxChecks=0,checks=0;
 window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=>{
+ if(command==="read_winget"&&args.operation==="version"){
+  if(probe==="missing")throw Error("WinGet bulunamadı.").message;
+  if(probe==="unknown")throw Error("timeout");
+  return {success:true,stdout:"v1.30.320"};
+ }
  if(command==="plan_packages")return args.names.map(name=>({name,id:"Google.Chrome",source:"winget",args:[args.operation]}));
  if(command==="execute_packages"){
   attempts.push(args.operation);
@@ -26,13 +32,13 @@ window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=
    const mapped=ids.map(([id,source])=>[data.Applications.find(a=>a.Id===id).Name,id,source]);
    localStorage.setItem("tamga.inventory.v1",JSON.stringify({
     key:JSON.stringify([data.SchemaVersion,data.UpdatedAt,mapped]),time:Date.now(),winget:"v1",
-    packages,absent:["Mozilla Firefox"],uac:true,reboot:null,reasons:[]
+    packages,absent:["Mozilla Firefox"]
    }));
   }
   return data;
  }
  if(command==="scan_system")scans++;
- if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
+ if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama"};
  if(command==="check_package"){
   checks++;
   if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:"124",source:"winget"};
@@ -143,8 +149,10 @@ try {
  find('input[aria-label="Brave seç"]').click();
  assert(find(".actions .count strong").textContent==="2","Wrong selected count");
  find(".actions .count").click();
+ assert(find(".selection-summary strong").textContent==="2 uygulama","Missing selection header");
  assert(document.querySelectorAll("dialog[open] .selection-item").length===2,"Missing selected rows");
  find('.selection-item button[aria-label="Brave seçimini kaldır"]').click();
+ assert(find(".selection-summary strong").textContent==="1 uygulama","Stale selection header");
  assert(find(".selection-item strong").textContent==="Mozilla Firefox"&&find(".app-card input").checked,"Wrong item removed");
  assert(!find('input[aria-label="Brave seç"]').checked,"Selected card stale");
  backdrop(find("dialog[open]"));
@@ -152,7 +160,20 @@ try {
  assert(!find(".gallery")&&find(".app-card input").checked,"Lost selection on layout change");
  find('[data-layout="grid"]').click();
  checkCards();
- for(const title of ["WinGet","Güvenlik Merkezi","Hakkında"]){
+ assert(!find('[aria-label="Güvenlik Merkezi"]')&&find('[aria-label="Microsoft Defender"]')&&find('[aria-label="UAC Ayarları"]'),"Wrong system shortcuts");
+ assert(find(".winget-card.ready small").textContent==="Kurulu","Missing WinGet label");
+ for(const state of ["missing","unknown","ready"]){
+  probe=state;
+  find(".winget-card").click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const report=find("dialog[open] .winget-report");
+  assert(find(".winget-card."+state)&&report,"Incorrect WinGet availability");
+  if(state==="ready")assert(report.textContent.includes("v1.30.320")&&!report.querySelector("ol"),"Missing installed version");
+  else assert(report.querySelector("ol")&&!report.textContent.includes("kurulu ve çalışıyor"),"Missing recovery guidance");
+  assert(scans===fullScans&&checks===beforeAction,"Version check triggered scan");
+  backdrop(find("dialog[open]"));
+ }
+ for(const title of ["Hakkında"]){
    find('button[aria-label="'+title+'"]').click();
    const dialog=find("dialog[open]");
    assert(dialog&&dialog.getBoundingClientRect().bottom<=innerHeight,"Dialog "+title);

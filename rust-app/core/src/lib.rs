@@ -325,7 +325,10 @@ pub fn download_directory() -> PathBuf {
 fn read_with_timeout(command: &mut std::process::Command, timeout: std::time::Duration) -> Result<ReadResult, String> {
     use std::{io::Read, process::Stdio, sync::mpsc, thread, time::Instant};
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped())
-        .spawn().map_err(|e| format!("WinGet açılamadı: {e}"))?;
+        .spawn().map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => "WinGet bulunamadı.".to_string(),
+            _ => format!("WinGet açılamadı: {e}"),
+        })?;
     let deadline = Instant::now() + timeout;
     // Drain both streams concurrently, even when output exceeds the OS pipe buffer.
     let (tx, rx) = mpsc::channel();

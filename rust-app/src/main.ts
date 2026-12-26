@@ -11,7 +11,7 @@ type Operation = "install"|"upgrade"|"uninstall"|"download";
 type Plan = {name:string;id:string;source:string;args:string[]};
 type ReadResult = {success:boolean;code:number|null;stdout:string;stderr:string};
 type Package = {name:string;id:string;installed:string;available:string|null;source:string|null};
-type Inventory = {winget_version:string|null;packages:Package[];complete:boolean;error:string|null;reboot_pending:boolean|null;reboot_reasons:string[];uac_enabled:boolean|null};
+type Inventory = {winget_version:string|null;packages:Package[];complete:boolean;error:string|null};
 type State = "installed"|"update"|"review"|"missing"|"unknown"|"web"|"script";
 const labels:Record<State,string> = {installed:"KURULU",update:"GÜNCELLEME",review:"SÜRÜM BELİRSİZ",missing:"KURULU DEĞİL",unknown:"BELİRSİZ",web:"WEB",script:"POWERSHELL"};
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text="",cls="") { const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node; }
@@ -190,7 +190,7 @@ const drawer=el("dialog","","drawer");const drawerTitle=el("h2","Uygulama ayrın
 const drawerHead=el("div","","popup-head");drawerHead.append(drawerTitle,button("×","Ayrıntıları kapat",()=>drawer.close(),"icon-button"));
 const drawerBody=el("div","","drawer-body");const drawerFooter=el("footer","","drawer-footer");drawer.append(drawerHead,drawerBody,drawerFooter);root.append(drawer);
 drawer.addEventListener("close",()=>{detailSequence++;refreshDetail=null;});
-function openPopup(title:string,...nodes:Node[]){popup.classList.remove("system-dialog");popupTitle.textContent=title;popupBody.replaceChildren(...nodes);if(!popup.open)popup.showModal();}
+function openPopup(title:string,...nodes:Node[]){popup.classList.remove("system-dialog","selection-window");popupTitle.textContent=title;popupBody.replaceChildren(...nodes);if(!popup.open)popup.showModal();}
 function systemPopup(title:string,...nodes:Node[]){openPopup(title,...nodes);popup.classList.add("system-dialog");}
 function panelHero(icon:string,title:string,description:string,tone="blue"){
  const hero=el("div","","panel-hero "+tone);
@@ -214,31 +214,18 @@ function showError(e:unknown){scanNote.textContent=String(e);scanNote.title=Stri
 async function openTool(target:"defender"|"uac"|"cache"|"winget"){try{await invoke("open_system_tool",{target});}catch(e){showError(e);}}
 async function openSite(a:Entry){try{await invoke("open_website",{name:a.Name});}catch(e){showError(e);}}
 async function launch(a:Entry){try{await invoke("launch_application",{name:a.Name});}catch(e){showError(e);}}
-function showSecurity(){
- const uac=inventory?.uac_enabled;
- const reboot=inventory?.reboot_pending===true;
- const reasons=inventory?.reboot_reasons??[];
- systemPopup("Güvenlik Merkezi",
-  panelHero("◇","Sistem denetimi","Son tam tarama bilgileri · Güncel durum için Yenile düğmesini kullanın.","teal"),
-  statusList(
-   statusLine("WinGet",inventory?.winget_version??"Sürüm doğrulanamadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral"),
-   statusLine("Kullanıcı Hesabı Denetimi (UAC)","Windows yetki denetimi",uac===true?"Etkin":uac===false?"Devre dışı":"Belirsiz",uac===true?"green":uac===false?"amber":"neutral"),
-   statusLine("Microsoft Defender","Koruma durumu bu önizlemede ölçülmüyor.","Ölçülmedi"),
-   ...(reboot?[statusLine("Yeniden başlatma",reasons.join(" "),"Windows işareti","amber")]:[])),
-  panelActions(button("Windows Güvenliği","Windows Güvenliği'ni aç",()=>openTool("defender"),"primary"),button("UAC ayarları","UAC ayarlarını aç",()=>openTool("uac")),button("Yenile","Sistem taramasını yenile",refreshFromPopup)));
-}
 function showAbout(){
  const hero=panelHero("","Tamga","byGOG · Uygulama merkezi");
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.3.6","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
-  statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
+  metrics(metric("Uygulama sürümü","0.3.7","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",currentVersion||"Sürüm bilgisi yok",healthLabels[availability],availability==="ready"?"green":"neutral")),
   diagnostics("Kurulum, kaldırma ve güncelleme yalnızca Windows onayıyla başlar."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
 }
 function sideButton(label:string,detail:string,icon:string,fn:()=>void,cls=""){
- const b=button("",label,fn,"side-action "+cls);const text=el("span","","side-action-text");text.append(el("strong",label),el("small",detail,"muted"));const types:Record<string,IconName>={"Güncelleme Merkezi":"refresh","Güvenlik Merkezi":"lock","Microsoft Defender":"shield","UAC Ayarları":"settings","Hakkında":"info","WinGet":"terminal"};
+ const b=button("",label,fn,"side-action "+cls);const text=el("span","","side-action-text");text.append(el("strong",label),el("small",detail,"muted"));const types:Record<string,IconName>={"Güncelleme Merkezi":"refresh","Microsoft Defender":"shield","UAC Ayarları":"settings","Hakkında":"info","WinGet":"terminal"};
  const mark=el("span","","side-icon");mark.append(glyph(types[label]??"info"));b.append(mark,text,el("span","›","muted"));
  if(label==="Güncelleme Merkezi")b.classList.toggle("active",updatesView);
  return b;
@@ -246,23 +233,80 @@ function sideButton(label:string,detail:string,icon:string,fn:()=>void,cls=""){
 function renderTools(){
  sideTools.replaceChildren(
  sideButton("Güncelleme Merkezi",inventory?updateText():"Tarama bekleniyor","↻",()=>{updatesView=true;search.value="";updateFilter="all";renderNav();render();grid.scrollTop=0;},"gold"),
- sideButton("Güvenlik Merkezi","Sistem durumunu incele","◇",showSecurity,"green"),
  sideButton("Microsoft Defender","Windows Güvenliği'ni aç","◈",()=>openTool("defender")),
  sideButton("UAC Ayarları","Windows ayarlarını aç","◉",()=>openTool("uac")),
  sideButton("Hakkında","Tamga · byGOG","ⓘ",showAbout),
- sideButton("WinGet",scanning?"Taranıyor…":inventory?.winget_version?"AKTİF · "+inventory.winget_version:inventory?"Doğrulanamadı":"Kontrol ediliyor",inventory?.winget_version?"✓":"↻",showWinget,inventory?.winget_version?"green":""));
+ wingetButton());
 }
-function showWinget(){
- const resolved=!!inventory?.winget_version&&!unresolvedCount();
- const diagnostic=inventory?.error??(inventory?.complete?"Paket listesi doğrulandı.":"WinGet taraması bekleniyor.");
- const n=updateCounts();
- const verified=catalog?.Applications.filter(a=>isPackage(a)&&record(a)).length??0;
- systemPopup("WinGet durumu",
-  panelHero("✓",inventory?.winget_version?"WinGet etkin":scanning?"WinGet taranıyor":"WinGet doğrulanamadı",inventory?.winget_version??"Windows paket yöneticisi",inventory?.winget_version?"teal":"blue"),
-  metrics(metric("Kurulu (doğrulanan)",inventory?String(verified):"—","Tamga kataloğu"),metric("Güncelleme",inventory?String(n.confirmed):"—","Bilinen kurulu sürüm"),metric("Sürüm kontrolü",inventory?String(n.review):"—","Kurulu sürüm bilinmiyor")),
-  statusList(statusLine("Katalog taraması",lastScan?"Son tarama: "+lastScan:"Henüz tamamlanmadı",scanning?"Taranıyor":resolved?"Tamamlandı":inventory?"Kısmi":"Bekliyor",resolved?"green":inventory?"amber":"neutral")),
-  diagnostics(resolved&&inventory?.error?"Toplu WinGet listesi eksikti. Katalog durumları tekil sorgularla tamamlandı.":diagnostic),
-  panelActions(button("Yeniden tara","WinGet paketlerini yeniden tara",refreshFromPopup,"primary"),button("WinGet yardım / kurulum ↗","Microsoft WinGet yardım sayfası",()=>openTool("winget"))));
+type Availability="checking"|"ready"|"missing"|"unknown";
+let availability:Availability="checking";
+let currentVersion="";
+let fromCache=false;
+let probeSequence=0;
+const healthLabels:Record<Availability,string>={
+ checking:"Kontrol ediliyor",ready:"Kurulu",missing:"Bulunamadı",unknown:"Doğrulanamadı"
+};
+function reportVersion(version?:string|null,error?:string|null){
+ currentVersion=version?.trim()??"";
+ availability=currentVersion?"ready":error==="WinGet bulunamadı."?"missing":"unknown";
+}
+function wingetButton(){
+ const b=sideButton("WinGet",healthLabels[availability],"",showWinget,"winget-card "+availability);
+ const mark=b.querySelector(".side-icon")!;
+ mark.replaceChildren(glyph(availability==="ready"?"check":availability==="checking"?"refresh":"info"));
+ b.setAttribute("aria-description",healthLabels[availability]);
+ b.title="WinGet · "+healthLabels[availability]+(currentVersion?" · "+currentVersion:"");
+ return b;
+}
+async function showWinget(){
+ const seq=++probeSequence;
+ const body=el("div","","winget-report");
+ body.setAttribute("aria-live","polite");
+ systemPopup("WinGet durumu",body);
+ body.append(panelHero("…","WinGet kontrol ediliyor","Windows paket yöneticisinin yanıtı bekleniyor."));
+ try{
+  const result=await invoke<ReadResult>("read_winget",{operation:"version"});
+  if(seq!==probeSequence)return;
+  reportVersion(result.success?result.stdout:null);
+ }catch(error){
+  if(seq!==probeSequence)return;
+  reportVersion(null,String(error));
+ }
+ renderTools();
+ renderWingetReport();
+}
+function renderWingetReport(){
+ const body=popupBody.querySelector<HTMLElement>(".winget-report");
+ if(!body||!popup.open||availability==="checking")return;
+ const ready=availability==="ready";
+ const missing=availability==="missing";
+ const hero=panelHero(ready?"✓":"!",ready?"WinGet kurulu ve çalışıyor":missing?"WinGet bulunamadı":"WinGet durumu doğrulanamadı",
+  ready?"Tamga, uygulamaları kurmak, güncellemek ve kaldırmak için WinGet kullanır.":
+  missing?"Windows, WinGet komutunu bulamadı. Uygulama Yükleyicisi eksik veya komut kısayolu kapalı olabilir.":
+  "WinGet sürümü okunamadı. Bu durum tek başına WinGet’in kaldırıldığı anlamına gelmez.",
+  ready?"teal":"amber");
+ body.replaceChildren(hero);
+ const help=button("Microsoft rehberi ↗","Microsoft WinGet yardım sayfası",()=>openTool("winget"));
+ if(ready){
+  const left=unresolvedCount();
+  const available=!!inventory?.winget_version;
+  const summary=scanning?"Uygulamalar kontrol ediliyor.":!available?"Uygulamaları görmek için listeyi yenile.":left?
+   left+" uygulamanın kurulu olup olmadığı belirlenemedi.":"Katalogdaki tüm WinGet uygulamaları kontrol edildi.";
+  body.append(statusList(
+   statusLine("WinGet sürümü","Bilgisayarındaki Windows paket yöneticisi",currentVersion,"green"),
+   statusLine("Uygulama listesi",summary,scanning?"Taranıyor":!available?"Yenile":left?"Eksik":"Tamamlandı",scanning?"neutral":!available||left?"amber":"green")
+  ));
+  if(lastScan&&available)body.append(el("p","Son tarama · "+lastScan+(fromCache?" · Kayıtlı sonuçlar gösteriliyor.":""),"report-time"));
+  const refresh=button("Uygulamaları yeniden tara","WinGet paketlerini yeniden tara",refreshFromPopup,"primary");
+  refresh.disabled=scanning||running;
+  body.append(panelActions(help,refresh));
+ }else{
+  const steps=el("ol","","winget-steps");
+  for(const step of ["Microsoft Store’da Uygulama Yükleyicisi’ni (App Installer) aç ve yükle veya güncelle.",
+   "Windows Ayarları’nda Uygulama yürütme diğer adları bölümünden winget.exe seçeneğini kontrol et.",
+   "Tamga’ya dön ve Tekrar dene düğmesine bas."])steps.append(el("li",step));
+  body.append(steps,panelActions(help,button("Tekrar dene","WinGet durumunu tekrar kontrol et",showWinget,"primary")));
+ }
 }
 function logo(a:Entry){
  const icon=el("div","","app-icon");icon.setAttribute("aria-hidden","true");
@@ -325,6 +369,21 @@ function showSelection(){
  const entries=catalog?.Applications.filter(a=>selected.has(a.Name))??[];
  if(!entries.length){popup.close();return;}
  const list=el("div","","selection-list");
+ const summary=el("div","","selection-summary");
+ const count=el("strong");
+ const caption=el("span");
+ const action=updatesView?"upgrade":"install";
+ const review=button(updatesView?"Güncellemeleri incele":"Kurulumu incele","İşlem planını incele",
+  ()=>void showPlan([...selected],action),"primary");
+ review.append(glyph("arrow"));
+ const mark=el("span","","selection-mark");
+ mark.append(glyph("check"));
+ summary.append(mark,count,caption);
+ function updateSummary(){
+  count.textContent=selected.size+" uygulama";
+  caption.textContent=updatesView?"Güncelleme için seçildi":"Kurulum için seçildi";
+ }
+ updateSummary();
  for(const a of entries){
   const item=el("div","","selection-item");
   const copy=el("div");
@@ -335,16 +394,17 @@ function showSelection(){
    item.remove();
    render();
    if(!selected.size){popup.close();return;}
-   popupTitle.textContent="Seçilen uygulamalar · "+selected.size;
+   updateSummary();
    next?.querySelector("button")?.focus();
   },"icon-button");
-  item.append(logo(a),copy,badge(a),remove);
+  item.append(logo(a),copy,el("span",source(a),"selection-source"),remove);
   list.append(item);
  }
- systemPopup("Seçilen uygulamalar · "+entries.length,list,
-  panelActions(button("Seçimi temizle","Tüm seçimleri temizle",()=>{
-   selected.clear();render();popup.close();
-  }),button("Tamam","Seçimlere dön",()=>popup.close(),"primary")));
+ const footer=panelActions(button("Seçimi temizle","Tüm seçimleri temizle",()=>{
+  selected.clear();render();popup.close();
+ },"quiet"),review);
+ systemPopup("Seçilen uygulamalar",summary,list,footer);
+ popup.classList.add("selection-window");
 }
 function setSelection(){
  const chosen=catalog?.Applications.filter(a=>selected.has(a.Name))??[];
@@ -460,8 +520,7 @@ function saveInventory(){
  if(!catalog||!inventory?.winget_version||!scannedAt)return;
  const saved:Snapshot={
   key:catalogKey(catalog),time:scannedAt,winget:inventory.winget_version,
-  packages:inventory.packages,absent:[...absent],uac:inventory.uac_enabled??null,
-  reboot:inventory.reboot_pending??null,reasons:inventory.reboot_reasons??[]
+  packages:inventory.packages,absent:[...absent]
  };
  try{localStorage.setItem(inventoryKey,JSON.stringify(saved));}catch{}
 }
@@ -472,8 +531,8 @@ function restoreInventory(data:Catalog){
  if(!saved)return false;
  scannedAt=saved.time;
  lastScan=new Date(scannedAt).toLocaleTimeString("tr-TR");
- inventory={winget_version:saved.winget,packages:saved.packages,complete:false,error:null,
-  uac_enabled:saved.uac,reboot_pending:saved.reboot,reboot_reasons:saved.reasons};
+ inventory={winget_version:saved.winget,packages:saved.packages,complete:false,error:null};
+ fromCache=true;reportVersion(saved.winget);
  packageMap=new Map(saved.packages.map(p=>[p.id.toLowerCase(),p]));
  absent.clear();
  for(const name of saved.absent)absent.add(name);
@@ -513,16 +572,18 @@ async function refreshChanged(names:string[]){
  scanning=false;
  scanNote.textContent=inventory.error??"İşlem yapılan paketler yenilendi · F5 ile tümünü tara";
  scanNote.title=scanNote.textContent;
- render();
+ render();renderWingetReport();
  if(drawer.open)refreshDetail?.();
 }
 async function scan(force=true){
  if(scanning||running)return;
+ fromCache=false;availability="checking";currentVersion="";
  scanning=true;absent.clear();reused=0;lastScan=null;
  if(force)clearScanCache();
  scanNote.textContent="WinGet ile kurulu paketler ve güncellemeler taranıyor…";render();
  try{
   inventory=await invoke<Inventory>("scan_system");
+  reportVersion(inventory.winget_version,inventory.error);
   packageMap=new Map(inventory.packages.map(p=>[p.id.toLowerCase(),p]));
   render();
   await resolveMissingEntries(inventory,force);
@@ -533,12 +594,12 @@ async function scan(force=true){
   lastScan=new Date(scannedAt).toLocaleTimeString("tr-TR");
   saveInventory();
   const remaining=unresolvedCount();
-  const note=!inventory.winget_version?inventory.error||"WinGet bulunamadı":
+  const note=!inventory.winget_version?"WinGet · "+healthLabels[availability]+" · Yardım için sol menüden WinGet’i aç":
    remaining?"Kısmi tarama · "+remaining+" paket doğrulanamadı":"Katalog tarandı · "+lastScan;
   scanNote.textContent=note+(reused?" · "+reused+" sonuç önbellekten":"");
   scanNote.title=remaining&&inventory.error?inventory.error:scanNote.textContent;
- }catch(e){inventory=null;packageMap.clear();showError(e);}
- finally{scanning=false;render();if(drawer.open)refreshDetail?.();}
+ }catch(e){reportVersion(null,String(e));inventory=null;packageMap.clear();showError(e);}
+ finally{scanning=false;render();renderWingetReport();if(drawer.open)refreshDetail?.();}
 }
 function metadata(text:string){
  const fields:Record<string,string>={};for(const line of text.split(/\r?\n/)){const m=line.match(/^\s*([^:]{2,70}):\s*(.+)$/);if(m)fields[m[1].trim().toLocaleLowerCase("tr")]=m[2].trim();}
@@ -736,7 +797,7 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
  }catch(e){queueTitle.textContent="İşlem doğrulanamadı";line.textContent="Hata";write("\n"+String(e));}
  finally{
   caption.replaceChildren(glyph("terminal"),el("strong","WinGet"),line);
-  running=false;notice.textContent="Komut çıktısı";
+  running=false;notice.textContent="Komut çıktısı";renderWingetReport();
   const controls=panelActions(button("Kapat","Sonucu kapat",()=>queueDialog.close(),"primary"));
   if(operation==="download")controls.prepend(button("Önbelleği aç","İndirilen dosyaları göster",()=>openTool("cache")));
   queueBody.replaceChildren(screen,controls);
