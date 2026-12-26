@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import "./style.css";
 import { logoPaths } from "./generated/logo-paths";
 import { glyph, type IconName } from "./icons";
-import { cachedResult, updateSummary, type CachedLookup, installedVersionKnown, updateKind, searchMatch } from "./package-status";
+import { hiddenVersion, readSnapshot, type Snapshot, cachedResult, updateSummary, type CachedLookup, installedVersionKnown, updateKind, searchMatch } from "./package-status";
 
 type Entry = { Name:string; Description:string; Category:string; Initial:string; Color:string; Id?:string|null; Action?:string|null; Url?:string|null; InstallArguments:string[]; AdditionalPackages:{Name:string;Id:string}[] };
 type Catalog = { SchemaVersion:number; UpdatedAt:string; Categories:{Name:string; Display:string}[]; Applications:Entry[]; OfficialWebsites:Record<string,string> };
@@ -22,7 +22,7 @@ const root=document.querySelector<HTMLDivElement>("#app")!;
 let catalog:Catalog|null=null, inventory:Inventory|null=null, scanning=false, category="", updatesView=false;
 let selected=new Set<string>();
 let packageMap=new Map<string,Package>();
-let detailSequence=0, updateFilter:"all"|"update"|"review"="all";
+let detailSequence=0, updateFilter:"all"|"update"|"review"|"hidden"="all";
 let lastScan:string|null=null;
 const absent=new Set<string>();
 let refreshDetail:(()=>void)|null=null;
@@ -88,9 +88,46 @@ const isPackage=(a:Entry)=>Boolean(a.Id)&&(!a.Action||a.Action==="Winget");
 const record=(a:Entry)=>a.Id?packageMap.get(a.Id.toLowerCase()):undefined;
 const state=(a:Entry):State=>{
  const p=record(a);
- return !isPackage(a)?(a.Action==="PowerShell"?"script":"web"):p?updateKind(p)??"installed":inventory?.complete||absent.has(a.Name)?"missing":"unknown";
+ return !isPackage(a)?(a.Action==="PowerShell"?"script":"web"):p?(hidden(p)?"installed":updateKind(p)??"installed"):inventory?.complete||absent.has(a.Name)?"missing":"unknown";
 };
-const updateCounts=()=>({confirmed:inventory?.packages.filter(p=>updateKind(p)==="update").length??0,review:inventory?.packages.filter(p=>updateKind(p)==="review").length??0});
+const hiddenKey="tamga.hidden-updates.v1";
+const hiddenUpdates=new Map<string,string>();
+try{
+ const pairs=JSON.parse(localStorage.getItem(hiddenKey)??"[]");
+ if(Array.isArray(pairs))for(const pair of pairs){
+  if(Array.isArray(pair)&&pair.length===2&&pair.every(s=>typeof s==="string"))hiddenUpdates.set(pair[0],pair[1]);
+ }
+}catch{ /* Ignore invalid preferences. */ }
+const hidden=(p:Package)=>hiddenVersion(p,hiddenUpdates);
+function matchesUpdate(p:Package){
+ const kind=updateKind(p);
+ if(!kind)return false;
+ if(hidden(p))return updateFilter==="hidden";
+ return updateFilter==="all"||updateFilter===kind;
+}
+function visibilityButton(p:Package,name:string){
+ const restore=hidden(p);
+ const label=restore?"Yeniden göster":"Bu sürümü gizle";
+ return button(label,name+" · "+label,()=>{
+  if(restore)hiddenUpdates.delete(p.id.toLowerCase());
+  else{
+   hiddenUpdates.set(p.id.toLowerCase(),p.available!);
+   selected.delete(name);
+  }
+  try{localStorage.setItem(hiddenKey,JSON.stringify([...hiddenUpdates]));}
+  catch{showError("Gizleme tercihi yalnızca bu oturumda geçerli.");}
+  render();
+ },"visibility-toggle");
+}
+function updateCounts(){
+ let confirmed=0,review=0,concealed=0;
+ for(const p of inventory?.packages??[]){
+  if(hidden(p))concealed++;
+  else if(updateKind(p)==="update")confirmed++;
+  else if(updateKind(p)==="review")review++;
+ }
+ return {confirmed,review,concealed};
+}
 const versionLabel=(value:string|null|undefined)=>installedVersionKnown(value)?value!:"Bilinmiyor";
 const updateText=()=>{const n=updateCounts();return updateSummary(n.confirmed,n.review);};
 const source=(a:Entry)=>a.InstallArguments?.includes("msstore")?"Microsoft Store":"WinGet";
@@ -178,7 +215,7 @@ function showSecurity(){
  const reboot=inventory?.reboot_pending===true;
  const reasons=inventory?.reboot_reasons??[];
  systemPopup("Güvenlik Merkezi",
-  panelHero("◇","Sistem denetimi","Windows güvenlik ayarları ve paket yöneticisinin durumu.","teal"),
+  panelHero("◇","Sistem denetimi","Son tam tarama bilgileri · Güncel durum için Yenile düğmesini kullanın.","teal"),
   statusList(
    statusLine("WinGet",inventory?.winget_version??"Sürüm doğrulanamadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral"),
    statusLine("Kullanıcı Hesabı Denetimi (UAC)","Windows yetki denetimi",uac===true?"Etkin":uac===false?"Devre dışı":"Belirsiz",uac===true?"green":uac===false?"amber":"neutral"),
@@ -191,7 +228,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.3.1","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.3.2","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
   diagnostics("Kurulum, kaldırma ve güncelleme yalnızca Windows onayıyla başlar."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -244,8 +281,8 @@ function filteredEntries(){
  if(!catalog)return [];
  const q=search.value.trim();
  return catalog.Applications.filter(a=>{
-  const value=state(a);
-  const inScope=updatesView?(value==="update"||value==="review")&&(updateFilter==="all"||value===updateFilter):!!q||!category||a.Category===category;
+  const p=record(a);
+  const inScope=updatesView?p&&matchesUpdate(p):!!q||!category||a.Category===category;
   return inScope&&searchMatch(q,a.Name,a.Description,a.Id??"",a.Category);
  });
 }
@@ -303,10 +340,10 @@ function updateDashboard(){
  const copy=el("div");copy.append(el("h3","Uygulama güncellemeleri"),el("p",lastScan?"Son tarama: "+lastScan:"Sistem taraması bekleniyor","muted"));
  const refresh=button(scanning?"Taranıyor…":"↻ Yenile","Güncellemeleri yeniden tara",()=>void scan());refresh.disabled=scanning;title.append(copy,refresh);
  const filters=el("div","","update-filters");
- for(const [value,label,num] of [["all","Tümü",n.confirmed+n.review],["update","Güncelleme",n.confirmed],["review","Sürümü belirsiz",n.review]] as const){
+ for(const [value,label,num] of [["all","Tümü",n.confirmed+n.review],["update","Güncelleme",n.confirmed],["review","Sürümü belirsiz",n.review],["hidden","Gizlenenler",n.concealed]] as const){
   const b=button(label+" · "+num,label,()=>{updateFilter=value;render();},updateFilter===value?"active":"");b.setAttribute("aria-pressed",String(updateFilter===value));filters.append(b);
  }
- filters.append(upgrade);
+ if(updateFilter!=="hidden")filters.append(upgrade);
  dash.append(title,metrics(metric("Güncelleme",inventory?String(n.confirmed):"—","Bilinen kurulu sürüm","accent"),metric("Kontrol gerekli",inventory?String(n.review):"—","Kurulu sürüm bilinmiyor","caution")),filters);
  return dash;
 }
@@ -327,41 +364,125 @@ function render(){
   renderedRows++;
   const card=el("article","",updatesView?"app-card update-card":"app-card");
   const content=el("div","","app-content");content.append(el("h2",a.Name),el("p",a.Description,"muted"));
-  const p=record(a);if(p&&updateKind(p))content.append(updatesView?versionPair(p):el("small",versionLabel(p.installed)+" → "+p.available,"version-text"));
+  const p=record(a);if(p&&updateKind(p)&&(updatesView||!hidden(p)))content.append(updatesView?versionPair(p):el("small",versionLabel(p.installed)+" → "+p.available,"version-text"));
+  if(updatesView&&p)content.append(visibilityButton(p,a.Name));
   card.classList.toggle("chosen",selected.has(a.Name));
   const row=el("div","","card-actions");
-  row.append(badge(a));
+  row.append(updatesView&&p&&hidden(p)?el("span","GİZLENDİ","state unknown"):badge(a));
   if(p)row.append(button("▶",a.Name+" uygulamasını aç",()=>void launch(a),"icon-button launch"));
   row.append(button("ⓘ",a.Name+" uygulama ayrıntıları",()=>void showDetail(a),"icon-button"));
   if(website(a))row.append(button("↗",a.Name+" resmî sitesini aç",()=>void openSite(a),"icon-button link"));
   if(p)row.append(button("🗑︎",a.Name+" kaldırma planını göster",()=>void showPlan([a.Name],"uninstall"),"icon-button danger"));
-  if(isPackage(a)){
+  if(isPackage(a)&&!(updatesView&&p&&hidden(p))){
    const check=el("input");check.type="checkbox";check.checked=selected.has(a.Name);check.setAttribute("aria-label",a.Name+" seç");check.onchange=()=>{check.checked?selected.add(a.Name):selected.delete(a.Name);card.classList.toggle("chosen",check.checked);if(filter==="selected")render();else{setSelection();renderControls();}};row.append(check);
+   card.classList.add("selectable");
+   card.addEventListener("click",event=>{
+    if(!(event.target instanceof Element)||event.target.closest("button,input,select,a,label,details,summary"))return;
+    if(window.getSelection()?.type==="Range")return;
+    check.click();
+   });
   }
   card.append(logo(a),content,row);grid.append(card);
  }
  if(updatesView&&inventory){
    const known=new Set(catalog.Applications.map(a=>a.Id?.toLowerCase()));
-   for(const p of inventory.packages.filter(p=>updateKind(p)&&(updateFilter==="all"||updateKind(p)===updateFilter)&&!known.has(p.id.toLowerCase())&&(searchMatch(search.value,p.name,p.id)))){
+   for(const p of inventory.packages.filter(p=>matchesUpdate(p)&&!known.has(p.id.toLowerCase())&&(searchMatch(search.value,p.name,p.id)))){
     renderedRows++;
-    const row=el("article","","app-card update-card external");const content=el("div","","app-content");content.append(el("h2",p.name),el("p","Katalog dışı · "+p.id,"muted"),versionPair(p));row.append(el("div","↻","app-icon"),content,el("span",labels[updateKind(p)!],"state "+updateKind(p)));grid.append(row);
+    const row=el("article","","app-card update-card external");const content=el("div","","app-content");content.append(el("h2",p.name),el("p","Katalog dışı · "+p.id,"muted"),versionPair(p),visibilityButton(p,p.name));row.append(el("div","↻","app-icon"),content,hidden(p)?el("span","GİZLENDİ","state unknown"):el("span",labels[updateKind(p)!],"state "+updateKind(p)));grid.append(row);
    }
  }
  if(updatesView)status.textContent=renderedRows+" paket";
  if(!renderedRows)grid.append(el("p",updatesView?(scanning?"Güncellemeler taranıyor…":"Bu görünümde paket bulunamadı."):"Eşleşen uygulama bulunamadı.","empty-state"));
- all.disabled=!vis.some(isPackage);setSelection();
+ all.disabled=!vis.some(a=>isPackage(a)&&(!updatesView||eligible(a,"upgrade")));setSelection();
+}
+const inventoryKey="tamga.inventory.v1";
+let scannedAt=0;
+function packageIds(data:Catalog){
+ return new Map(data.Applications.filter(isPackage).map(a=>[a.Name,a.Id!] as const));
+}
+function catalogKey(data:Catalog){
+ return JSON.stringify([data.SchemaVersion,data.UpdatedAt,
+  data.Applications.filter(isPackage).map(a=>[a.Name,a.Id,source(a)])]);
+}
+function clearScanCache(){
+ try{localStorage.removeItem(inventoryKey);localStorage.removeItem(cacheKey);}catch{}
+}
+function saveInventory(){
+ if(!catalog||!inventory?.winget_version||!scannedAt)return;
+ const saved:Snapshot={
+  key:catalogKey(catalog),time:scannedAt,winget:inventory.winget_version,
+  packages:inventory.packages,absent:[...absent],uac:inventory.uac_enabled??null,
+  reboot:inventory.reboot_pending??null,reasons:inventory.reboot_reasons??[]
+ };
+ try{localStorage.setItem(inventoryKey,JSON.stringify(saved));}catch{}
+}
+function restoreInventory(data:Catalog){
+ let raw:string|null;
+ try{raw=localStorage.getItem(inventoryKey);}catch{return false;}
+ const saved=readSnapshot(raw,catalogKey(data),Date.now(),packageIds(data));
+ if(!saved)return false;
+ scannedAt=saved.time;
+ lastScan=new Date(scannedAt).toLocaleTimeString("tr-TR");
+ inventory={winget_version:saved.winget,packages:saved.packages,complete:false,error:null,
+  uac_enabled:saved.uac,reboot_pending:saved.reboot,reboot_reasons:saved.reasons};
+ packageMap=new Map(saved.packages.map(p=>[p.id.toLowerCase(),p]));
+ absent.clear();
+ for(const name of saved.absent)absent.add(name);
+ const remaining=unresolvedCount();
+ inventory.complete=!remaining;
+ if(remaining)inventory.error=remaining+" paket doğrulanamadı.";
+ scanNote.textContent="Önbellekten · "+lastScan+(remaining?" · "+remaining+" belirsiz":"")+" · F5 ile yenile";
+ scanNote.title=scanNote.textContent;
+ render();
+ return true;
+}
+async function refreshChanged(names:string[]){
+ if(!catalog||!inventory||!names.length)return;
+ const ids=packageIds(catalog);
+ const changed=new Set(names);
+ scanning=true;
+ scanNote.textContent="İşlem yapılan paketler doğrulanıyor…";
+ // Keep known absences when a formerly complete scan becomes partial.
+ inventory.complete=false;
+ for(const [name,id] of ids){
+  if(!changed.has(name))continue;
+  packageMap.delete(id.toLowerCase());
+  absent.delete(name);
+  try{
+   const value=await invoke<Package|null>("check_package",{name});
+   const time=Date.now();
+   const entry=cachedResult({time,value},id,time);
+   if(entry?.value)packageMap.set(id.toLowerCase(),entry.value);
+   else if(entry?.value===null)absent.add(name);
+  }catch{ /* An unverified target stays unknown. */ }
+ }
+ inventory.packages=[...packageMap.values()];
+ const remaining=unresolvedCount();
+ inventory.complete=!remaining;
+ inventory.error=remaining?remaining+" paket doğrulanamadı.":null;
+ saveInventory();
+ scanning=false;
+ scanNote.textContent=inventory.error??"İşlem yapılan paketler yenilendi · F5 ile tümünü tara";
+ scanNote.title=scanNote.textContent;
+ render();
+ if(drawer.open)refreshDetail?.();
 }
 async function scan(force=true){
  if(scanning||running)return;
  scanning=true;absent.clear();reused=0;lastScan=null;
- if(force){try{localStorage.removeItem(cacheKey);}catch{}}
+ if(force)clearScanCache();
  scanNote.textContent="WinGet ile kurulu paketler ve güncellemeler taranıyor…";render();
  try{
   inventory=await invoke<Inventory>("scan_system");
   packageMap=new Map(inventory.packages.map(p=>[p.id.toLowerCase(),p]));
   render();
   await resolveMissingEntries(inventory,force);
-  lastScan=new Date().toLocaleTimeString("tr-TR");
+  if(inventory.complete&&catalog){
+   for(const a of catalog.Applications)if(isPackage(a)&&!record(a))absent.add(a.Name);
+  }
+  scannedAt=Date.now();
+  lastScan=new Date(scannedAt).toLocaleTimeString("tr-TR");
+  saveInventory();
   const remaining=unresolvedCount();
   const note=!inventory.winget_version?inventory.error||"WinGet bulunamadı":
    remaining?"Kısmi tarama · "+remaining+" paket doğrulanamadı":"Katalog tarandı · "+lastScan;
@@ -531,6 +652,7 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
  queueBody.replaceChildren(screen,bar,panelActions(stop));
  showQueue();
  let refresh=false;
+ let changed=plans.map(p=>p.name);
  try{
   const progress=new Channel<number>(index=>{
    if(!bar.isConnected||!plans[index])return;
@@ -538,9 +660,11 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
    if(index===0&&plans.length>1)stop.disabled=false;
   });
   refresh=operation!=="download";
-  if(refresh){try{localStorage.removeItem(cacheKey);}catch{}}
+  if(refresh)clearScanCache();
   const results=await invoke<Outcome[]>("execute_packages",{names,operation,progress,output});
-  refresh=refresh&&results.length>0;
+  changed=results.map(r=>r.name);
+  if(refresh&&!changed.length)saveInventory();
+  refresh=refresh&&changed.length>0;
   const done=results.filter(r=>r.verified);
   for(const r of done)selected.delete(r.name);
   const remaining=plans.length-results.length;
@@ -558,9 +682,9 @@ async function startQueue(names:string[],operation:Operation,plans:Plan[]){
   if(operation==="download")controls.prepend(button("Önbelleği aç","İndirilen dosyaları göster",()=>openTool("cache")));
   queueBody.replaceChildren(screen,controls);
   log.scrollTop=log.scrollHeight;
-  if(refresh)void scan(true);else render();
+  if(refresh)void refreshChanged(changed);else render();
  }
 }
 search.oninput=()=>{filter="all";render();grid.scrollTop=0;};
 document.addEventListener("keydown",e=>{if(e.key==="F5"){e.preventDefault();void scan();}else if(e.key==="F1"){e.preventDefault();showHelp();}else if(e.ctrlKey&&e.key.toLowerCase()==="f"){e.preventDefault();search.focus();}});
-invoke<Catalog>("catalog").then(data=>{catalog=data;category="";renderNav();render();void scan(false);}).catch(showError);
+invoke<Catalog>("catalog").then(data=>{catalog=data;category="";renderNav();if(!restoreInventory(data)){render();void scan(false);}}).catch(showError);

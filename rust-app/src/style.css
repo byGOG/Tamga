@@ -391,3 +391,8 @@ kbd,.section-heading button { background:#212c3b; border:1px solid #354358; font
  .actions .primary {min-width:65px;}
  .update-filters {flex-wrap:wrap;}
 }
+.app-card.selectable { cursor:pointer; }
+.app-card.selectable:focus-within { border-color:#528fc2; }
+.app-card.selectable:has(input:checked) { box-shadow:inset 3px 0 #7fccff; }
+.update-card .visibility-toggle { color:#93cdfc; background:transparent; border:0; font-size:12px; margin-top:4px; padding:3px 0; }
+.update-card .visibility-toggle:hover { color:#cbebff; text-decoration:underline; }

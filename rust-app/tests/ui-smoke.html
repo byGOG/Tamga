@@ -1,7 +1,9 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><title>Tamga UI test</title>
 <div id="app"></div>
 <script>
-let attempts=[],scans=0,firefoxChecks=0;
+const warmStart=innerWidth>1250;
+const fullScans=warmStart?1:2;
+let attempts=[],scans=0,firefoxChecks=0,checks=0;
 window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=>{
  if(command==="plan_packages")return args.names.map(name=>({name,id:"Google.Chrome",source:"winget",args:[args.operation]}));
  if(command==="execute_packages"){
@@ -17,14 +19,23 @@ window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=
   const ids=data.Applications.filter(a=>a.Id&&(!a.Action||a.Action==="Winget")).map(a=>[a.Id,a.InstallArguments?.includes("msstore")?"Microsoft Store":"WinGet"]);
   const key=JSON.stringify([data.SchemaVersion,data.UpdatedAt,"v1",ids]);
   localStorage.setItem("tamga.lookup.v2",JSON.stringify({key,entries:{"Mozilla Firefox":{time:Date.now(),value:null}}}));
+  if(warmStart){
+   const packages=[{name:"Google Chrome",id:"Google.Chrome",installed:"123",available:"124",source:"winget"}];
+   const mapped=ids.map(([id,source])=>[data.Applications.find(a=>a.Id===id).Name,id,source]);
+   localStorage.setItem("tamga.inventory.v1",JSON.stringify({
+    key:JSON.stringify([data.SchemaVersion,data.UpdatedAt,mapped]),time:Date.now(),winget:"v1",
+    packages,absent:["Mozilla Firefox"],uac:true,reboot:null,reasons:[]
+   }));
+  }
   return data;
  }
  if(command==="scan_system")scans++;
  if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama",reboot_reasons:[]};
  if(command==="check_package"){
+  checks++;
   if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:"124",source:"winget"};
   if(args.name==="Mozilla Firefox")firefoxChecks++;
-  if(args.name==="Brave"&&scans===1)throw Error("offline");
+  if(args.name==="Brave"&&!warmStart&&scans===1)throw Error("offline");
   return null;
  }
  if(command==="package_details")return {success:true,stdout:"Version: 99.5\nPublisher: Mozilla\nInstaller Type: exe"};
@@ -48,8 +59,9 @@ try {
  assert(!document.body.innerText.includes("Kontrol et"),"Manual lookup remains");
  assert(find(".state.update")&&find(".state.unknown"),"Installed or error state missing");
  assert(find('.state[data-package="Brave"]').textContent==="BELİRSİZ","Failed query marked absent");
- assert(find(".scan-note").textContent.includes("Kısmi tarama"),"Original scan error lost");
- assert(firefoxChecks===0&&find(".scan-note").textContent.includes("önbellekten"),"Cache not used");
+ if(warmStart)assert(scans===0&&checks===0,"Warm start queried WinGet");
+ else assert(find(".scan-note").textContent.includes("Kısmi tarama"),"Original scan error lost");
+ assert(firefoxChecks===0&&find(".scan-note").textContent.toLocaleLowerCase("tr").includes("önbellekten"),"Cache not used");
  const brands = {
    "uBlock Origin":"ublock-origin", "TWP Translate Web Pages":"twp", "Firefox Relay":"firefox-relay",
    "WinRAR":"winrar", "Proton VPN":"proton-vpn", "Yahoo Mail":"yahoo-mail"
@@ -68,8 +80,10 @@ try {
  find('.filter-strip button[aria-label="Tümü"]').click();
  document.dispatchEvent(new KeyboardEvent("keydown",{key:"F5"}));
  for(let n=0;n<100&&find(".sync").disabled;n++)await new Promise(resolve=>setTimeout(resolve,50));
- assert(scans===2&&firefoxChecks===1,"F5 must bypass cache");
+ assert(scans===fullScans&&firefoxChecks===1,"F5 must bypass cache");
  assert(!find(".state.unknown")&&find(".scan-note").textContent.includes("Katalog tarandı"),"Unnecessary warning after recovery");
+ const beforeAction=checks;
+ const savedTime=JSON.parse(localStorage.getItem("tamga.inventory.v1")).time;
  const tools=find(".side-tools");
  const y=tools.getBoundingClientRect().top;
  find("nav").scrollTop=500;
@@ -107,7 +121,12 @@ try {
  assert(document.querySelectorAll(".gallery .app-card").length===7,"Browser category");
  checkCards();
  const first=find(".gallery .app-card input");
- first.click();
+ first.closest(".app-card").querySelector("h2").click();
+ assert(first.checked,"Click on title did not select");
+ first.closest(".app-card").click();
+ assert(!first.checked,"Card click did not deselect");
+ first.closest(".app-card").querySelector(".app-icon").click();
+ assert(first.checked,"Logo click did not select");
  find('[data-layout="list"]').click();
  assert(!find(".gallery")&&find(".app-card input").checked,"Lost selection on layout change");
  find('[data-layout="grid"]').click();
@@ -143,21 +162,32 @@ try {
  await openPlan("uninstall");
  proceed().click();
  await new Promise(resolve=>setTimeout(resolve,20));
- assert(find("dialog[open]").innerText.includes("iptal edildi")&&scans===2,"Native refusal ignored");
+ assert(find("dialog[open]").innerText.includes("iptal edildi")&&scans===fullScans,"Native refusal ignored");
  backdrop(find("dialog[open]"));
  find('button[aria-label="Güncelleme Merkezi"]').click();
  assert(find(".actions .primary").hidden,"Install visible in update center");
+ const updateCard=()=>find(".update-card");
+ updateCard().querySelector(".visibility-toggle").click();
+ assert(!updateCard()&&find(".update-filters .primary").disabled,"Hidden update still selected");
+ assert(find('.update-filters [aria-label="Gizlenenler"]').textContent.includes("1"),"Hidden count");
+ assert(JSON.parse(localStorage.getItem("tamga.hidden-updates.v1"))[0][1]==="124","Preference lost");
+ find('.update-filters [aria-label="Gizlenenler"]').click();
+ assert(!updateCard().querySelector("input"),"Hidden item can be updated");
+ updateCard().querySelector(".visibility-toggle").click();
+ find('.update-filters [aria-label="Tümü"]').click();
+ assert(!updateCard().querySelector("input").checked,"Restore selected package");
+ updateCard().click();
  await openPlan("upgrade");
  proceed().click();
  for(let n=0;n<100&&find(".sync").disabled;n++)await new Promise(resolve=>setTimeout(resolve,50));
- assert(scans===3&&find("dialog[open]").innerText.includes("Örnek sonuç"),"Missing update result or rescan");
+ assert(scans===fullScans&&checks===beforeAction+1&&find("dialog[open]").innerText.includes("Örnek sonuç"),"Missing update result or rescan");
  backdrop(find("dialog[open]"));
  find('nav button[aria-label="İnternet Tarayıcıları"]').click();
  find('input[aria-label="Mozilla Firefox seç"]').click();
  await openPlan("install");
  proceed().click();
  await new Promise(resolve=>setTimeout(resolve,50));
- assert(scans===4&&attempts.join(",")==="uninstall,upgrade,install","Unexpected dispatch");
+ assert(scans===fullScans&&checks===beforeAction+2&&attempts.join(",")==="uninstall,upgrade,install","Unexpected dispatch");
  backdrop(find("dialog[open]"));
  find('input[aria-label="Google Chrome seç"]').click();
  await openPlan("download");
@@ -166,8 +196,9 @@ try {
  const output=find("dialog[open] .console-output");
  assert(output.textContent.includes("winget download")&&!output.querySelector("b"),"No safe live output");
  await new Promise(resolve=>setTimeout(resolve,40));
- assert(scans===4&&attempts.at(-1)==="download"&&output.isConnected&&output.textContent.includes("Örnek sonuç"),"Download rescan or missing log");
+ assert(scans===fullScans&&checks===beforeAction+2&&attempts.at(-1)==="download"&&output.isConnected&&output.textContent.includes("Örnek sonuç"),"Download rescan or missing log");
  assert(find('button[aria-label="İndirilen dosyaları göster"]'),"Cache shortcut missing");
+ assert(JSON.parse(localStorage.getItem("tamga.inventory.v1")).time===savedTime,"Action extended full cache lifetime");
  document.body.dataset.result="pass";
 }catch(e){document.body.dataset.failure=String(e);}
 </script></html>

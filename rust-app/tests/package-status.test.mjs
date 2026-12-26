@@ -42,3 +42,36 @@ test("unknown versions are explicitly labelled",()=>{
  assert.equal(updateSummary(2,1),"2 güncelleme · 1 sürüm belirsiz");
  assert.equal(updateSummary(0,0),"0 güncelleme");
 });
+
+import {readSnapshot,inventoryTTL} from "../src/package-status.ts";
+const ids=new Map([["App","Vendor.App"],["Other","Vendor.Other"]]);
+const snapshot={time:100,key:"v1",winget:"1",uac:true,reboot:null,reasons:[],
+ packages:[{id:"Vendor.App",name:"App",installed:"1",available:"2",source:"winget"}],absent:["Other"]};
+test("inventory expires one hour after the scan, not the last read",()=>{
+ const raw=JSON.stringify(snapshot);
+ assert.deepEqual(readSnapshot(raw,"v1",100+inventoryTTL-1,ids),snapshot);
+ assert.equal(readSnapshot(raw,"v1",100+3600000,ids),undefined);
+ assert.equal(readSnapshot(raw,"v1",99,ids),undefined);
+ assert.equal(readSnapshot(raw,"v2",100,ids),undefined);
+});
+test("reject damaged, empty or conflicting inventories",()=>{
+ for(const patch of [{absent:["App"]},{absent:["Unlisted"]},{packages:[{}]},{winget:""},{packages:[],absent:[]}]){
+  assert.equal(readSnapshot(JSON.stringify({...snapshot,...patch}),"v1",100,ids),undefined);
+ }
+ assert.equal(readSnapshot("{","v1",100,ids),undefined);
+});
+test("missing results stay unknown in partial snapshots",()=>{
+ const partial=readSnapshot(JSON.stringify({...snapshot,absent:[]}),"v1",101,ids);
+ assert.deepEqual(partial.absent,[]);
+ assert.equal(partial.packages[0].available,"2");
+});
+
+import {hiddenVersion} from "../src/package-status.ts";
+test("hidden versions never suppress the next offer or a different package",()=>{
+ const hidden=new Map([["vendor.app","2"]]);
+ const p=snapshot.packages[0];
+ assert.equal(hiddenVersion(p,hidden),true);
+ assert.equal(hiddenVersion({...p,installed:"Unknown"},hidden),true);
+ assert.equal(hiddenVersion({...p,available:"3"},hidden),false);
+ assert.equal(hiddenVersion({...p,id:"Vendor.Other"},hidden),false);
+});
