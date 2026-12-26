@@ -1,0 +1,280 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Tamga UI test</title>
+<div id="app"></div>
+<script>
+const warmStart=innerWidth>1250;
+const fullScans=warmStart?1:2;
+let probe="ready";
+let attempts=[],scans=0,firefoxChecks=0,checks=0;
+window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=>{
+ if(command==="read_winget"&&args.operation==="version"){
+  if(probe==="missing")throw Error("WinGet bulunamadı.").message;
+  if(probe==="unknown")throw Error("timeout");
+  return {success:true,stdout:"v1.30.320"};
+ }
+ if(command==="plan_packages")return args.names.map(name=>({name,id:"Google.Chrome",source:"winget",args:[args.operation]}));
+ if(command==="execute_packages"){
+  attempts.push(args.operation);
+  if(args.operation==="uninstall")return [];
+  args.progress.onmessage(0);
+  args.output.onmessage("> winget "+args.operation+" --id Google.Chrome\r");
+  args.output.onmessage("\n%50 <b>çıktı</b>\nSuccess");
+  args.output.onmessage("fully installed\nÇıkış kodu: 0\n");
+  await new Promise(resolve=>setTimeout(resolve,10));
+  return args.names.map(name=>({name,verified:true,message:"Örnek sonuç",code:0}));
+ }
+ if(command==="catalog"){
+  const data={...await (await fetch("/fixture.json")).json(),UpdatedAt:"2026-04-17"};
+  const ids=data.Applications.filter(a=>a.Id&&(!a.Action||a.Action==="Winget")).map(a=>[a.Id,a.InstallArguments?.includes("msstore")?"Microsoft Store":"WinGet"]);
+  const key=JSON.stringify([data.SchemaVersion,data.UpdatedAt,"v1",ids]);
+  localStorage.setItem("tamga.lookup.v2",JSON.stringify({key,entries:{"Mozilla Firefox":{time:Date.now(),value:null}}}));
+  if(warmStart){
+   const packages=[{name:"Google Chrome",id:"Google.Chrome",installed:"123",available:"124",source:"winget"}];
+   const mapped=ids.map(([id,source])=>[data.Applications.find(a=>a.Id===id).Name,id,source]);
+   localStorage.setItem("tamga.inventory.v1",JSON.stringify({
+    key:JSON.stringify([data.SchemaVersion,data.UpdatedAt,mapped]),time:Date.now(),winget:"v1",
+    packages,absent:["Mozilla Firefox"]
+   }));
+  }
+  return data;
+ }
+ if(command==="scan_system")scans++;
+ if(command==="scan_system")return {winget_version:"v1",packages:[],complete:false,error:"Kısmi tarama"};
+ if(command==="check_package"){
+  checks++;
+  if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:"124",source:"winget"};
+  if(args.name==="Mozilla Firefox"){
+   firefoxChecks++;
+   if(attempts.includes("install"))return {name:args.name,id:"Mozilla.Firefox",installed:"123",available:null,source:"winget"};
+  }
+  if(args.name==="Brave"&&!warmStart&&scans===1)throw Error("offline");
+  return null;
+ }
+ if(command==="package_details")return {success:true,stdout:"Version: 99.5\nPublisher: Mozilla\nInstaller Type: exe"};
+ throw Error(command);
+}};
+</script>
+<!-- assets -->
+<script type="module">
+const find=s=>document.querySelector(s);
+function backdrop(dialog){
+ const send=(kind,x,y)=>dialog.dispatchEvent(new PointerEvent(kind,{clientX:x,clientY:y,button:0}));
+ const box=dialog.getBoundingClientRect();
+ send("pointerdown",box.left+10,box.top+12);send("pointerup",1,1);
+ assert(dialog.open,"Drag must not dismiss");
+ send("pointerdown",1,1);send("pointerup",1,1);
+ assert(!dialog.open,"Backdrop did not dismiss");
+}
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+try {
+ for(let n=0;n<100&&(!find(".state.missing")||find(".sync").disabled);n++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(!document.body.innerText.includes("Kontrol et"),"Manual lookup remains");
+ assert(find(".state.update")&&find(".state.unknown"),"Installed or error state missing");
+ assert(find('.state[data-package="Brave"]').textContent==="BELİRSİZ","Failed query marked absent");
+ if(warmStart)assert(scans===0&&checks===0,"Warm start queried WinGet");
+ else assert(find(".scan-note").textContent.includes("Kısmi tarama"),"Original scan error lost");
+ assert(firefoxChecks===0&&find(".scan-note").textContent.toLocaleLowerCase("tr").includes("önbellekten"),"Cache not used");
+ const brands = {
+   "uBlock Origin":"ublock-origin", "TWP Translate Web Pages":"twp", "Firefox Relay":"firefox-relay",
+   "WinRAR":"winrar", "Proton VPN":"proton-vpn", "Yahoo Mail":"yahoo-mail"
+ };
+ for(const [name,slug] of Object.entries(brands)){
+   const card=[...document.querySelectorAll(".app-card")].find(c=>c.querySelector("h2").textContent===name);
+   const img=card?.querySelector(".app-icon img");
+   assert(img?.getAttribute("src")==="/brand-logos/"+slug+".png","Wrong logo: "+name);
+   const png=new DataView(await (await fetch(img.src)).arrayBuffer());
+   assert(png.getUint32(0)===0x89504e47&&Math.min(png.getUint32(16),png.getUint32(20))>=96,"Invalid or low resolution PNG: "+name);
+ }
+ for(const [name,count] of [["Web",48],["Betik",10]]){
+  find('.filter-strip button[aria-label="'+name+'"]').click();
+  assert(document.querySelectorAll(".app-card").length===count,"Wrong "+name+" count");
+ }
+ find('.filter-strip button[aria-label="Tümü"]').click();
+ document.dispatchEvent(new KeyboardEvent("keydown",{key:"F5"}));
+ for(let n=0;n<100&&find(".sync").disabled;n++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(scans===fullScans&&firefoxChecks===1,"F5 must bypass cache");
+ assert(!find(".state.unknown")&&find(".scan-note").textContent.includes("Katalog tarandı"),"Unnecessary warning after recovery");
+ const beforeAction=checks;
+ const savedTime=JSON.parse(localStorage.getItem("tamga.inventory.v1")).time;
+ const tools=find(".side-tools");
+ const y=tools.getBoundingClientRect().top;
+ find("nav").scrollTop=500;
+ assert(tools.getBoundingClientRect().top===y&&tools.getBoundingClientRect().bottom<=innerHeight,"Sidebar overflow");
+ assert(find(".cards").clientHeight>80,"List collapsed");
+ const search=find("input[type=search]");
+ search.value="Mozilla Firefox";search.dispatchEvent(new Event("input"));
+ assert(document.querySelectorAll(".app-card").length===1,"Search failed");
+
+ await new Promise(resolve=>setTimeout(resolve,30));
+ assert(find(".state.missing"),"Exact lookup failed");
+ find('.app-card button[aria-label="Mozilla Firefox uygulama ayrıntıları"]').click();
+ await new Promise(resolve=>setTimeout(resolve,50));
+ assert(find(".drawer[open] .app-hero")&&find(".drawer .versions").innerText.includes("99.5")&&find(".drawer details"),"Sheet missing details");
+ assert(find(".drawer .versions").innerText.includes("Güncel sürüm"),"Missing current version label");
+ assert(!find(".drawer").textContent.includes("Katalog tarihi")&&!find(".drawer").textContent.includes("2026-04-17"),"Catalog date leaked into package details");
+ backdrop(find(".drawer"));
+ find('[data-layout="grid"]').click();
+ assert(find(".gallery"),"Grid missing");
+ search.value="";search.dispatchEvent(new Event("input"));
+ function checkCards(){
+   const cards=document.querySelectorAll(".gallery .app-card");
+   assert(cards.length>1,"Need multiple cards");
+   for(const card of cards){
+     const box=card.getBoundingClientRect();
+     for(const item of card.querySelectorAll(".app-content,.app-icon,.card-actions,.card-actions > *")){
+       const rect=item.getBoundingClientRect();
+       assert(rect.bottom<=box.bottom-8&&rect.top>=box.top+8&&rect.left>=box.left+8&&rect.right<=box.right-8,"Card overflow: "+card.querySelector("h2").textContent);
+     }
+     assert(card.querySelector(".app-content").getBoundingClientRect().bottom<=card.querySelector(".card-actions").getBoundingClientRect().top,"Overlapping actions");
+   }
+ }
+ checkCards();
+ find('nav button[aria-label="İnternet Tarayıcıları"]').click();
+ assert(document.querySelectorAll(".gallery .app-card").length===7,"Browser category");
+ checkCards();
+ const chromeCard=()=>find('.state[data-package="Google Chrome"]').closest(".app-card");
+ chromeCard().click();
+ assert(!chromeCard().querySelector("input")&&!chromeCard().classList.contains("chosen"),"Installed card selectable");
+ find('button[aria-label="Görünen uygun paketleri seç"]').click();
+ assert(find(".actions .count strong").textContent==="6"&&!chromeCard().classList.contains("chosen"),"Bulk selection included Chrome");
+ find('button[aria-label="Seçimi temizle"]').click();
+ const first=find(".gallery .app-card input");
+ first.closest(".app-card").querySelector("h2").click();
+ assert(first.checked,"Click on title did not select");
+ first.closest(".app-card").click();
+ assert(!first.checked,"Card click did not deselect");
+ first.closest(".app-card").querySelector(".app-icon").click();
+ assert(first.checked,"Logo click did not select");
+ assert(find(".chosen .selection-tick").offsetWidth>0,"No selected marker");
+ assert(find(".app-card:not(.chosen) .selection-tick").offsetWidth===0,"Unselected card has marker");
+ find('input[aria-label="Brave seç"]').click();
+ assert(find(".actions .count strong").textContent==="2","Wrong selected count");
+ find(".actions .count").click();
+ assert(find(".selection-summary strong").textContent==="2 uygulama","Missing selection header");
+ assert(document.querySelectorAll("dialog[open] .selection-item").length===2,"Missing selected rows");
+ const hovered=find(".selection-item");
+ const category=hovered.querySelector(".selection-category");
+ const description=hovered.querySelector(".selection-description");
+ const height=hovered.offsetHeight;
+ hovered.dispatchEvent(new MouseEvent("mouseenter"));
+ assert(description.innerText===find('.app-card.chosen .app-content p').innerText,"Wrong description");
+ assert(getComputedStyle(category).visibility==="hidden"&&getComputedStyle(description).visibility==="visible","Hover description missing");
+ assert(hovered.offsetHeight===height,"Selection moved on hover");
+ hovered.dispatchEvent(new MouseEvent("mouseleave"));
+ assert(getComputedStyle(category).visibility==="visible"&&getComputedStyle(description).visibility==="hidden","Category not restored");
+ find('.selection-item button[aria-label="Brave seçimini kaldır"]').click();
+ assert(find(".selection-summary strong").textContent==="1 uygulama","Stale selection header");
+ assert(find(".selection-item strong").textContent==="Mozilla Firefox"&&find(".app-card input").checked,"Wrong item removed");
+ assert(!find('input[aria-label="Brave seç"]').checked,"Selected card stale");
+ backdrop(find("dialog[open]"));
+ find('[data-layout="list"]').click();
+ assert(!find(".gallery")&&find(".app-card input").checked,"Lost selection on layout change");
+ find('[data-layout="grid"]').click();
+ checkCards();
+ assert(!find('[aria-label="Güvenlik Merkezi"]')&&find('[aria-label="Microsoft Defender"]')&&find('[aria-label="UAC Ayarları"]'),"Wrong system shortcuts");
+ assert(find(".winget-card.ready small").textContent==="Kurulu","Missing WinGet label");
+ for(const state of ["missing","unknown","ready"]){
+  probe=state;
+  find(".winget-card").click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const report=find("dialog[open] .winget-report");
+  assert(find(".winget-card."+state)&&report,"Incorrect WinGet availability");
+  if(state==="ready")assert(report.textContent.includes("v1.30.320")&&!report.querySelector("ol"),"Missing installed version");
+  else assert(report.querySelector("ol")&&!report.textContent.includes("kurulu ve çalışıyor"),"Missing recovery guidance");
+  assert(scans===fullScans&&checks===beforeAction,"Version check triggered scan");
+  backdrop(find("dialog[open]"));
+ }
+ for(const title of ["Hakkında"]){
+   find('button[aria-label="'+title+'"]').click();
+   const dialog=find("dialog[open]");
+   assert(dialog&&dialog.getBoundingClientRect().bottom<=innerHeight,"Dialog "+title);
+   if(title==="Hakkında"){
+     assert(!dialog.textContent.includes("Katalog tarihi")&&!dialog.textContent.includes("2026-04-17"),"Unexpected catalog date in About");
+     assert(dialog.textContent.includes(" uygulama")&&dialog.textContent.includes(" kategori"),"Missing catalog counts");
+   }
+   backdrop(dialog);
+ }
+ assert(!find(".actions select")&&!find(".actions").textContent.includes("Henüz"),"Legacy toolbar");
+ const openPlan=async value=>{
+  const label={download:"Önbelleğe indir",install:"Seçilenleri kur",upgrade:"Seçilenleri güncelle",uninstall:"Google Chrome kaldırma planını göster"}[value];
+  const action=find('button[aria-label="'+label+'"]');
+  assert(action&&!action.disabled&&action.offsetWidth>0,"Missing action: "+label);
+  action.click();
+  await new Promise(resolve=>setTimeout(resolve,20));
+ };
+ const proceed=()=>find('button[aria-label="Windows onayına geç"]');
+ assert(!find(".actions .primary").disabled,"Missing package not eligible for install");
+ assert(find(".actions").scrollWidth<=find(".actions").clientWidth,"Action bar overflow");
+ await openPlan("download");
+ assert(proceed()&&!attempts.length,"Download must require approval");
+ backdrop(find("dialog[open]"));
+ await openPlan("uninstall");
+ assert(proceed()&&attempts.length===0,"Preview executed a command");
+ find('button[aria-label="İşlemden vazgeç"]').click();
+ assert(!attempts.length,"Cancel executed a command");
+ await openPlan("uninstall");
+ proceed().click();
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert(find("dialog[open]").innerText.includes("iptal edildi")&&scans===fullScans,"Native refusal ignored");
+ backdrop(find("dialog[open]"));
+ find('button[aria-label="Güncelleme Merkezi"]').click();
+ assert(find(".actions .primary").hidden,"Install visible in update center");
+ const updateCard=()=>find(".update-card");
+ assert(!updateCard().querySelector("input").checked,"Install selection leaked into updates");
+ updateCard().click();
+ assert(updateCard().querySelector("input").checked,"Upgrade selection blocked");
+ updateCard().querySelector(".visibility-toggle").click();
+ assert(!updateCard()&&find(".update-filters .primary").disabled,"Hidden update still selected");
+ assert(find('.update-filters [aria-label="Gizlenenler"]').textContent.includes("1"),"Hidden count");
+ assert(JSON.parse(localStorage.getItem("tamga.hidden-updates.v1"))[0][1]==="124","Preference lost");
+ find('.update-filters [aria-label="Gizlenenler"]').click();
+ assert(!updateCard().querySelector("input"),"Hidden item can be updated");
+ updateCard().querySelector(".visibility-toggle").click();
+ find('.update-filters [aria-label="Tümü"]').click();
+ assert(!updateCard().querySelector("input").checked,"Restore selected package");
+ updateCard().click();
+ await openPlan("upgrade");
+ proceed().click();
+ for(let n=0;n<100&&find(".sync").disabled;n++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert(scans===fullScans&&checks===beforeAction+1&&find("dialog[open]").innerText.includes("Örnek sonuç"),"Missing update result or rescan");
+ backdrop(find("dialog[open]"));
+ find('nav button[aria-label="İnternet Tarayıcıları"]').click();
+ assert(find('input[aria-label="Mozilla Firefox seç"]').checked,"Lost install selection");
+ await openPlan("install");
+ proceed().click();
+ await new Promise(resolve=>setTimeout(resolve,50));
+ assert(scans===fullScans&&checks===beforeAction+2&&attempts.join(",")==="uninstall,upgrade,install","Unexpected dispatch");
+ backdrop(find("dialog[open]"));
+ assert(!find('input[aria-label="Mozilla Firefox seç"]'),"Just-installed package selectable");
+ assert(!find('input[aria-label="Google Chrome seç"]'),"Updated package selectable");
+ find('input[aria-label="Brave seç"]').click();
+ await openPlan("download");
+ proceed().click();
+ await new Promise(resolve=>setTimeout(resolve,1));
+ const output=find("dialog[open] .console-output");
+ assert(find("dialog[open] .console-caption img").src===find(".chosen .app-icon img").src,"Wrong active logo");
+ assert(output.querySelector(".term-verb").textContent==="download"&&output.querySelector(".term-option").textContent==="--id","Command highlighting");
+ assert(output.textContent.includes("Google.Chrome\n%50")&&output.querySelectorAll(".term-success").length===2,"Split output lost");
+ assert(getComputedStyle(output.querySelector(".term-progress")).color!==getComputedStyle(output.querySelector(".term-success")).color,"Progress and success colors");
+ assert(output.textContent.includes("winget download")&&!output.querySelector("b"),"No safe live output");
+ await new Promise(resolve=>setTimeout(resolve,40));
+ assert(scans===fullScans&&checks===beforeAction+2&&attempts.at(-1)==="download"&&output.isConnected&&output.textContent.includes("Örnek sonuç"),"Download rescan or missing log");
+ assert(find('button[aria-label="İndirilen dosyaları göster"]'),"Cache shortcut missing");
+ assert(JSON.parse(localStorage.getItem("tamga.inventory.v1")).time===savedTime,"Action extended full cache lifetime");
+ backdrop(find("dialog[open]"));
+ find('nav button[aria-label="Tüm uygulamalar"]').click();
+ const expected=["WizTree","WinRAR","7-Zip"].map(name=>{
+   const input=find('input[aria-label="'+name+' seç"]');
+   input.click();
+   return input.closest(".app-card").querySelector(".app-icon img").src;
+ });
+ await openPlan("download");
+ proceed().click();
+ await new Promise(resolve=>setTimeout(resolve,50));
+ const results=[...document.querySelectorAll("dialog[open] .term-result")];
+ assert(results.length===3&&results.every((row,i)=>row.querySelector("img").src===expected[i]),"Wrong result logos");
+ const broken=results[0].querySelector("img");
+ broken.dispatchEvent(new Event("error"));
+ assert(!broken.isConnected&&results[0].querySelector("svg")&&results[0].textContent.includes("WizTree"),"Missing fallback");
+ document.body.dataset.result="pass";
+}catch(e){document.body.dataset.failure=String(e);}
+</script></html>

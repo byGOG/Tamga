@@ -1,0 +1,51 @@
+name: Rust preview
+on:
+  push:
+    branches: [rust-migration]
+    paths: ['rust-app/**', 'catalog.json', 'logos.json', 'assets/**', '.github/workflows/rust-preview.yml']
+  pull_request:
+    paths: ['rust-app/**', 'catalog.json', 'logos.json', 'assets/**', '.github/workflows/rust-preview.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-app/core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: python3 tests/ui-smoke.py
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run tauri -- build --no-bundle -- --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tamga-rust-preview-windows
+          path: rust-app/src-tauri/target/release/tamga-desktop.exe

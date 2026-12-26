@@ -1,0 +1,22 @@
+{
+  "name": "tamga-desktop",
+  "version": "0.3.8",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "predev": "node scripts/prepare-logos.mjs",
+    "prebuild": "node scripts/prepare-logos.mjs",
+    "test": "node --experimental-strip-types --test tests/package-status.test.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "typescript": "~5.7.3",
+    "vite": "^6.0.0"
+  }
+}
