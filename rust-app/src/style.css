@@ -498,3 +498,10 @@ kbd,.section-heading button { background:#212c3b; border:1px solid #354358; font
  .winget-report {gap:9px;}
  .selection-window .selection-item {padding:8px 10px;}
 }
+
+/* Reserve room for both labels so hovering never shifts the remove button. */
+.selection-item .selection-subtitle {display:grid;line-height:1.45;}
+.selection-subtitle > span {grid-area:1/1;align-self:center;}
+.selection-description {visibility:hidden;color:#b6e8ff;}
+.selection-item:is(.show-description,:has(button:focus-visible)) .selection-category {visibility:hidden;}
+.selection-item:is(.show-description,:has(button:focus-visible)) .selection-description {visibility:visible;}

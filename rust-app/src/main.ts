@@ -219,7 +219,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.3.7","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.3.8","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",currentVersion||"Sürüm bilgisi yok",healthLabels[availability],availability==="ready"?"green":"neutral")),
   diagnostics("Kurulum, kaldırma ve güncelleme yalnızca Windows onayıyla başlar."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -387,7 +387,12 @@ function showSelection(){
  for(const a of entries){
   const item=el("div","","selection-item");
   const copy=el("div");
-  copy.append(el("strong",a.Name),el("small",a.Category,"muted"));
+  const subtitle=el("small","","selection-subtitle");
+  subtitle.append(el("span",a.Category,"selection-category"),
+   el("span",a.Description.trim()||a.Category,"selection-description"));
+  copy.append(el("strong",a.Name),subtitle);
+  item.addEventListener("mouseenter",()=>item.classList.add("show-description"));
+  item.addEventListener("mouseleave",()=>item.classList.remove("show-description"));
   const remove=button("×",a.Name+" seçimini kaldır",()=>{
    const next=item.nextElementSibling??item.previousElementSibling;
    selected.delete(a.Name);

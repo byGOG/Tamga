@@ -151,6 +151,16 @@ try {
  find(".actions .count").click();
  assert(find(".selection-summary strong").textContent==="2 uygulama","Missing selection header");
  assert(document.querySelectorAll("dialog[open] .selection-item").length===2,"Missing selected rows");
+ const hovered=find(".selection-item");
+ const category=hovered.querySelector(".selection-category");
+ const description=hovered.querySelector(".selection-description");
+ const height=hovered.offsetHeight;
+ hovered.dispatchEvent(new MouseEvent("mouseenter"));
+ assert(description.innerText===find('.app-card.chosen .app-content p').innerText,"Wrong description");
+ assert(getComputedStyle(category).visibility==="hidden"&&getComputedStyle(description).visibility==="visible","Hover description missing");
+ assert(hovered.offsetHeight===height,"Selection moved on hover");
+ hovered.dispatchEvent(new MouseEvent("mouseleave"));
+ assert(getComputedStyle(category).visibility==="visible"&&getComputedStyle(description).visibility==="hidden","Category not restored");
  find('.selection-item button[aria-label="Brave seçimini kaldır"]').click();
  assert(find(".selection-summary strong").textContent==="1 uygulama","Stale selection header");
  assert(find(".selection-item strong").textContent==="Mozilla Firefox"&&find(".app-card input").checked,"Wrong item removed");
