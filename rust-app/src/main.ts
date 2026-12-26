@@ -163,7 +163,8 @@ const scanBar=el("div","","scan-bar");
 const scanNote=el("p","WinGet taraması bekleniyor…","scan-note");scanNote.setAttribute("role","status");
 const grid=el("section","","cards");grid.setAttribute("aria-label","Uygulama listesi");
 const actions=el("footer","","actions");
-const total=el("span","","count");
+const total=button("","Seçilen uygulamaları göster",showSelection,"count");
+total.setAttribute("aria-haspopup","dialog");
 const clear=button("","Seçimi temizle",()=>{selected.clear();render();},"quiet");
 clear.append(glyph("close"));
 const all=button("Görünenleri seç","Görünen uygun paketleri seç",()=>{
@@ -229,7 +230,7 @@ function showAbout(){
  const mark=hero.querySelector(".panel-mark")!;
  const img=el("img");img.src=brandImg.src;img.alt="";mark.append(img);
  systemPopup("Hakkında",hero,
-  metrics(metric("Uygulama sürümü","0.3.3","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
+  metrics(metric("Uygulama sürümü","0.3.4","Rust önizleme"),metric("Katalog",catalog?catalog.Applications.length+" uygulama":"—",catalog?catalog.Categories.length+" kategori":undefined)),
   statusList(statusLine("Altyapı","Rust · Tauri · TypeScript","Masaüstü"),statusLine("WinGet",inventory?.winget_version??"Taranmadı",inventory?.winget_version?"Aktif":"Belirsiz",inventory?.winget_version?"green":"neutral")),
   diagnostics("Kurulum, kaldırma ve güncelleme yalnızca Windows onayıyla başlar."),
   panelActions(button("Kapat","Hakkında penceresini kapat",()=>popup.close(),"primary")));
@@ -318,9 +319,41 @@ function renderNav(){
   b.setAttribute("aria-pressed",String(!updatesView&&item.Name===category));b.append(el("span",item.Display),el("small",String(catalog.Applications.filter(a=>!item.Name||a.Category===item.Name).length),"nav-count"));nav.append(b);
  }
 }
+function showSelection(){
+ const entries=catalog?.Applications.filter(a=>selected.has(a.Name))??[];
+ if(!entries.length){popup.close();return;}
+ const list=el("div","","selection-list");
+ for(const a of entries){
+  const item=el("div","","selection-item");
+  const copy=el("div");
+  copy.append(el("strong",a.Name),el("small",a.Category,"muted"));
+  const remove=button("×",a.Name+" seçimini kaldır",()=>{
+   const next=item.nextElementSibling??item.previousElementSibling;
+   selected.delete(a.Name);
+   item.remove();
+   render();
+   if(!selected.size){popup.close();return;}
+   popupTitle.textContent="Seçilen uygulamalar · "+selected.size;
+   next?.querySelector("button")?.focus();
+  },"icon-button");
+  item.append(logo(a),copy,badge(a),remove);
+  list.append(item);
+ }
+ systemPopup("Seçilen uygulamalar · "+entries.length,list,
+  panelActions(button("Seçimi temizle","Tüm seçimleri temizle",()=>{
+   selected.clear();render();popup.close();
+  }),button("Tamam","Seçimlere dön",()=>popup.close(),"primary")));
+}
 function setSelection(){
  const chosen=catalog?.Applications.filter(a=>selected.has(a.Name))??[];
- total.replaceChildren(el("strong",String(chosen.length)),el("span",chosen.length?"seçili":"Uygulama seç"));
+ total.disabled=!chosen.length;
+ total.setAttribute("aria-label","Seçilen uygulamaları göster · "+chosen.length);
+ total.replaceChildren(el("strong",String(chosen.length)),el("span",chosen.length?"Seçili":"Uygulama seç"));
+ if(chosen.length){
+  const stack=el("div","","selection-stack");
+  for(const a of chosen.slice(0,3))stack.append(logo(a));
+  total.append(stack,glyph("arrow"));
+ }
  clear.disabled=!chosen.length;
  download.disabled=!chosen.length||running;
  install.disabled=scanning||running||!chosen.some(a=>eligible(a,"install"));
@@ -383,7 +416,9 @@ function render(){
     check.click();
    });
   }
-  card.append(logo(a),content,row);grid.append(card);
+  const mark=logo(a);
+  const tick=el("span","","selection-tick");tick.append(glyph("check"));mark.append(tick);
+  card.append(mark,content,row);grid.append(card);
  }
  if(updatesView&&inventory){
    const known=new Set(catalog.Applications.map(a=>a.Id?.toLowerCase()));

@@ -408,3 +408,37 @@ kbd,.section-heading button { background:#212c3b; border:1px solid #354358; font
 .console-output .term-warning {color:#ffc571;}
 .console-output .term-error {color:#ff8e9c;font-weight:600;}
 .console-output ::selection {background:#375c85;color:white;}
+
+/* Selected packages */
+.app-card.chosen {
+ background:linear-gradient(110deg,#163b42,#192e3e 85%);
+ border-color:#4cceba!important;
+}
+.app-card.chosen.selectable:has(input:checked) {box-shadow:inset 4px 0 #61e4c5;}
+.app-card.chosen .card-actions input {accent-color:#63e4c4;}
+.selection-tick {display:none;}
+.app-card.chosen > .app-icon {overflow:visible;}
+.chosen .selection-tick {
+ display:grid;place-items:center;position:absolute;right:-6px;bottom:-5px;
+ width:21px;height:21px;border:2px solid #14343d;border-radius:50%;
+ background:#65efcc;color:#092e2b;box-shadow:0 2px 5px #0005;
+}
+.selection-tick svg {width:14px;height:14px;stroke-width:3.3;}
+.actions button.count {
+ justify-content:flex-start;flex:0 1 auto;margin-right:auto;min-width:0;
+ padding:4px 9px 4px 5px;gap:7px;
+}
+.actions button.count:disabled {background:transparent;border-color:transparent;opacity:.8;}
+.actions button.count:enabled {color:#b3ffed;border-color:#36756f;background:#183734;}
+.actions button.count:enabled:hover {background:#225049;}
+.actions button.count:enabled strong {color:#062d29;background:#69ebcb;}
+.selection-stack {display:flex;margin-left:6px;}
+.selection-stack .app-icon {width:25px;height:25px;margin-left:-6px;border:2px solid #183734;border-radius:50%;background:#183734;}
+.selection-list {overflow:auto;min-height:0;}
+.selection-item {display:grid;align-items:center;grid-template-columns:34px minmax(0,1fr) auto auto;gap:12px;padding:12px 4px;}
+.selection-item + .selection-item {border-top:1px solid var(--line);}
+.selection-item .app-icon {width:34px;height:34px;}
+.selection-item strong,.selection-item small {display:block;overflow-wrap:anywhere;}
+.selection-item small {margin-top:3px;}
+@media(max-width:1090px){.selection-stack {display:none;}}
+@media(max-width:900px){.actions button.count{padding:3px;gap:3px;}}

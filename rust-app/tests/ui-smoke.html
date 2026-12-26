@@ -129,6 +129,16 @@ try {
  assert(!first.checked,"Card click did not deselect");
  first.closest(".app-card").querySelector(".app-icon").click();
  assert(first.checked,"Logo click did not select");
+ assert(find(".chosen .selection-tick").offsetWidth>0,"No selected marker");
+ assert(find(".app-card:not(.chosen) .selection-tick").offsetWidth===0,"Unselected card has marker");
+ find('input[aria-label="Mozilla Firefox seç"]').click();
+ assert(find(".actions .count strong").textContent==="2","Wrong selected count");
+ find(".actions .count").click();
+ assert(document.querySelectorAll("dialog[open] .selection-item").length===2,"Missing selected rows");
+ find('.selection-item button[aria-label="Mozilla Firefox seçimini kaldır"]').click();
+ assert(find(".selection-item strong").textContent==="Google Chrome"&&find(".app-card input").checked,"Wrong item removed");
+ assert(!find('input[aria-label="Mozilla Firefox seç"]').checked,"Selected card stale");
+ backdrop(find("dialog[open]"));
  find('[data-layout="list"]').click();
  assert(!find(".gallery")&&find(".app-card input").checked,"Lost selection on layout change");
  find('[data-layout="grid"]').click();

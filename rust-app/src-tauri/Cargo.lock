@@ -2985,7 +2985,7 @@ dependencies = [
 
 [[package]]
 name = "tamga-desktop"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "serde",
  "tamga-core",
