@@ -36,7 +36,10 @@ window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async (command,args)=
  if(command==="check_package"){
   checks++;
   if(args.name==="Google Chrome")return {name:args.name,id:"Google.Chrome",installed:"123",available:"124",source:"winget"};
-  if(args.name==="Mozilla Firefox")firefoxChecks++;
+  if(args.name==="Mozilla Firefox"){
+   firefoxChecks++;
+   if(attempts.includes("install"))return {name:args.name,id:"Mozilla.Firefox",installed:"123",available:null,source:"winget"};
+  }
   if(args.name==="Brave"&&!warmStart&&scans===1)throw Error("offline");
   return null;
  }
@@ -122,6 +125,12 @@ try {
  find('nav button[aria-label="İnternet Tarayıcıları"]').click();
  assert(document.querySelectorAll(".gallery .app-card").length===7,"Browser category");
  checkCards();
+ const chromeCard=()=>find('.state[data-package="Google Chrome"]').closest(".app-card");
+ chromeCard().click();
+ assert(!chromeCard().querySelector("input")&&!chromeCard().classList.contains("chosen"),"Installed card selectable");
+ find('button[aria-label="Görünen uygun paketleri seç"]').click();
+ assert(find(".actions .count strong").textContent==="6"&&!chromeCard().classList.contains("chosen"),"Bulk selection included Chrome");
+ find('button[aria-label="Seçimi temizle"]').click();
  const first=find(".gallery .app-card input");
  first.closest(".app-card").querySelector("h2").click();
  assert(first.checked,"Click on title did not select");
@@ -131,13 +140,13 @@ try {
  assert(first.checked,"Logo click did not select");
  assert(find(".chosen .selection-tick").offsetWidth>0,"No selected marker");
  assert(find(".app-card:not(.chosen) .selection-tick").offsetWidth===0,"Unselected card has marker");
- find('input[aria-label="Mozilla Firefox seç"]').click();
+ find('input[aria-label="Brave seç"]').click();
  assert(find(".actions .count strong").textContent==="2","Wrong selected count");
  find(".actions .count").click();
  assert(document.querySelectorAll("dialog[open] .selection-item").length===2,"Missing selected rows");
- find('.selection-item button[aria-label="Mozilla Firefox seçimini kaldır"]').click();
- assert(find(".selection-item strong").textContent==="Google Chrome"&&find(".app-card input").checked,"Wrong item removed");
- assert(!find('input[aria-label="Mozilla Firefox seç"]').checked,"Selected card stale");
+ find('.selection-item button[aria-label="Brave seçimini kaldır"]').click();
+ assert(find(".selection-item strong").textContent==="Mozilla Firefox"&&find(".app-card input").checked,"Wrong item removed");
+ assert(!find('input[aria-label="Brave seç"]').checked,"Selected card stale");
  backdrop(find("dialog[open]"));
  find('[data-layout="list"]').click();
  assert(!find(".gallery")&&find(".app-card input").checked,"Lost selection on layout change");
@@ -162,7 +171,7 @@ try {
   await new Promise(resolve=>setTimeout(resolve,20));
  };
  const proceed=()=>find('button[aria-label="Windows onayına geç"]');
- assert(find(".actions .primary").disabled,"Installed package eligible for install");
+ assert(!find(".actions .primary").disabled,"Missing package not eligible for install");
  assert(find(".actions").scrollWidth<=find(".actions").clientWidth,"Action bar overflow");
  await openPlan("download");
  assert(proceed()&&!attempts.length,"Download must require approval");
@@ -179,6 +188,9 @@ try {
  find('button[aria-label="Güncelleme Merkezi"]').click();
  assert(find(".actions .primary").hidden,"Install visible in update center");
  const updateCard=()=>find(".update-card");
+ assert(!updateCard().querySelector("input").checked,"Install selection leaked into updates");
+ updateCard().click();
+ assert(updateCard().querySelector("input").checked,"Upgrade selection blocked");
  updateCard().querySelector(".visibility-toggle").click();
  assert(!updateCard()&&find(".update-filters .primary").disabled,"Hidden update still selected");
  assert(find('.update-filters [aria-label="Gizlenenler"]').textContent.includes("1"),"Hidden count");
@@ -195,13 +207,15 @@ try {
  assert(scans===fullScans&&checks===beforeAction+1&&find("dialog[open]").innerText.includes("Örnek sonuç"),"Missing update result or rescan");
  backdrop(find("dialog[open]"));
  find('nav button[aria-label="İnternet Tarayıcıları"]').click();
- find('input[aria-label="Mozilla Firefox seç"]').click();
+ assert(find('input[aria-label="Mozilla Firefox seç"]').checked,"Lost install selection");
  await openPlan("install");
  proceed().click();
  await new Promise(resolve=>setTimeout(resolve,50));
  assert(scans===fullScans&&checks===beforeAction+2&&attempts.join(",")==="uninstall,upgrade,install","Unexpected dispatch");
  backdrop(find("dialog[open]"));
- find('input[aria-label="Google Chrome seç"]').click();
+ assert(!find('input[aria-label="Mozilla Firefox seç"]'),"Just-installed package selectable");
+ assert(!find('input[aria-label="Google Chrome seç"]'),"Updated package selectable");
+ find('input[aria-label="Brave seç"]').click();
  await openPlan("download");
  proceed().click();
  await new Promise(resolve=>setTimeout(resolve,1));
